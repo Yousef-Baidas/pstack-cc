@@ -17,10 +17,11 @@ function block(reason: string): never {
 }
 
 // Walks every input but the channel itself, and block lists sent as a JSON string.
-function check(value: unknown): void {
+// A field that holds words may look like a channel ID, such as "DUPLICATE".
+function check(value: unknown, words = false): void {
   if (typeof value === "string") {
-    if (/^[CDG][A-Z0-9]{7,}$/.test(value)) block(`${value} is a second channel`);
-    if (/<!(channel|here|everyone|subteam)|(?<![\w.])@(channel|here|everyone)\b/i.test(value)) block("the text would notify a whole group");
+    if (!words && /^[CDG][A-Z0-9]{7,}$/.test(value)) block(`${value} is a second channel`);
+    if (/<!(channel|here|everyone|subteam)|(?<![\w.])@(channel|here|everyone)\b(?!\/\w)/i.test(value)) block("the text would notify a whole group");
     if (/^\s*[[{]/.test(value)) {
       let parsed: unknown;
       try { parsed = JSON.parse(value); } catch { return; }
@@ -31,7 +32,7 @@ function check(value: unknown): void {
       if ((/broadcast/i.test(key) && inner && inner !== "false") || inner === "broadcast") block(`${key} would reach the whole channel`);
       if (/usergroup/i.test(key) || inner === "usergroup") block(`${key} would notify a whole group`);
       if (/channel|conversation/i.test(key) && inner) block(`${key} is a second channel`);
-      check(inner);
+      check(inner, /text|message|markdown|fallback|title/i.test(key));
     }
   }
 }

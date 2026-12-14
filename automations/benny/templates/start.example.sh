@@ -41,10 +41,16 @@ already() {
 # take a numbered lock. ln is atomic. A lock holds while the process that wrote
 # it lives, which exec below turns into the session itself. A dead one is
 # passed by taking the next number, never removed by a process that lost.
-alive() { [[ -n $1 && $(LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null) == "$2" ]]; }
+born() { LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null; }
+alive() { [[ -n $1 && -n $2 && $(born "$1") == "$2" ]]; }
 newest() { find "$state" -maxdepth 1 -name "$role.lock.*" | sed 's/.*\.//' | sort -n | tail -1; }
 mine=$state/$role.starting.$$
-printf '%s %s\n' "$$" "$(LC_ALL=C TZ=UTC0 ps -o lstart= -p $$)" >"$mine"
+now=$(born $$) || now=''
+if [[ -z $now ]]; then
+  echo "benny needs a ps that knows '-o lstart', such as the one in procps" >&2
+  exit 1
+fi
+printf '%s %s\n' "$$" "$now" >"$mine"
 last=$(newest)
 pid=''
 started=''

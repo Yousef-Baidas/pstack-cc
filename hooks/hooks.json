@@ -1,0 +1,34 @@
+{
+  "description": "The poteto-mode router (off unless the plugin option is on) and the per-session done check",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/stop.sh"
+            ],
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}

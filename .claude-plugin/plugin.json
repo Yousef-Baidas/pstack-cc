@@ -14,5 +14,13 @@
     "agent-style",
     "subagents",
     "unslop"
-  ]
+  ],
+  "userConfig": {
+    "router": {
+      "type": "boolean",
+      "title": "Keep poteto-mode on",
+      "description": "Tell every new session to read the poteto-mode skill before its first task, so you don't type /pstack-cc:poteto-mode.",
+      "default": false
+    }
+  }
 }

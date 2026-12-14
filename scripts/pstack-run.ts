@@ -1,7 +1,8 @@
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { COPYFILE_EXCL } from "node:constants";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { clearCheck, setCheck, showCheck, stateRoot, stopHook } from "./pstack-run-done-check.ts";
@@ -20,24 +21,27 @@ pstack-run wait [--dir <folder>] [--timeout <minutes>]
     Returns when a recorded session ends its turn or blocks on a question or permission
     prompt, and names it. Each stop is reported once, also across calls. Returns at once
     when every session has ended and been reported. Exits 124 at the timeout. Run it as a
-    background command to be woken.
+    background command to be woken. It can miss a second prompt inside a subagent, and a turn
+    the operator started that ended between two looks, so check status now and then.
 pstack-run continue <branch|id> --prompt-file <f> [--stop] [--dir <folder>]
     Gives the session its next prompt with claude -p --resume and prints the JSON result
     when that turn ends, so run it as a background command. Stops an idle process first.
     Refuses a session that is working or has a prompt open, unless --stop interrupts it.
+    Takes model, effort, permission mode and flags from the record, but never bypassPermissions.
 pstack-run stop <branch|id> [--dir <folder>]
     Stops the session and keeps its conversation and worktree.
 
 pstack-run done-check set -- <command...>
     Arms the Stop hook for this session: it can't end until the command passes. Runs the
     command once from this folder and prints the result. The command is not a shell line;
-    for one, use: -- sh -c '<line>'. It has 540 seconds.
+    for one, use: -- sh -c '<line>'. It has 540 seconds. The hook runs it in the same subfolder
+    of the worktree the session is in by then.
 pstack-run done-check clear --reason <text>
 pstack-run done-check show
 
 <folder> holds one record file per branch, <branch with / as ->.tsv, and defaults to .audit
-in this checkout. A folder pstack-run creates gets a .gitignore of *. Use --dir only for a
-folder the operator has already trusted, or Claude Code refuses to start the session.
+in the repository's main checkout, kept out of git with a .gitignore of *. Use --dir only for
+a folder the operator has already trusted, or Claude Code refuses to start the session.
 A branch name picks the newest session on that branch.`;
 
 const ROOT = dirname(import.meta.dir);
@@ -49,8 +53,9 @@ const ROLE_DEFAULTS = {
   owner: { model: "opus", effort: "medium" },
   verifier: { model: "sonnet", effort: "medium" },
 } as const;
-// Linux refuses a single argument over 128 KiB.
-const MAX_PROMPT_BYTES = 120_000;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+// start has its own option for the mode, and continue repeats these from a file that owners can write.
+const REFUSED_FLAG = /^(--|--settings|--permission-mode|--(allow-)?dangerously-skip-permissions)(=|$)/;
 // The tests shorten these.
 const POLL_MS = Number(process.env["PSTACK_RUN_POLL_MS"] || 5_000);
 const LOOKUP_MS = Number(process.env["PSTACK_RUN_LOOKUP_MS"] || 15_000);
@@ -130,7 +135,7 @@ function tryLock(key: string, waitMs: number): (() => void) | null {
 }
 
 function continueLock(session: Session): string {
-  return "continue " + (session.session || session.id);
+  return "continue " + session.id;
 }
 
 function isContinuing(session: Session): boolean {
@@ -177,6 +182,13 @@ function parseFlags(text: string | undefined): string[] {
   }
 }
 
+const warned = new Set<string>();
+
+function warn(message: string): void {
+  if (!warned.has(message)) console.error("pstack-run: " + message);
+  warned.add(message);
+}
+
 /** Sessions in the order they started. Skips every row and file pstack-run did not write. */
 function readSessions(folder: string): Session[] {
   const sessions = new Map<string, Session>();
@@ -184,17 +196,27 @@ function readSessions(folder: string): Session[] {
   for (const name of readdirSync(folder).sort()) {
     if (!name.endsWith(".tsv") || name.endsWith(".trail.tsv")) continue;
     const file = join(folder, name);
-    if (!statSync(file).isFile()) continue;
-    for (const line of readFileSync(file, "utf8").split("\n")) {
+    let text: string;
+    try {
+      text = readFileSync(file, "utf8");
+    } catch (error) {
+      warn("skipped " + file + ", " + (error as Error).message);
+      continue;
+    }
+    for (const line of text.split("\n")) {
       const [ts = "", phase, , , evidence = "", result = ""] = line.split("\t");
       if (phase !== PHASE) continue;
       const row = decode(evidence);
       const id = row["id"];
       if (!id) continue;
+      if (!/^[0-9a-f]+$/.test(id) || (row["session"] && !UUID.test(row["session"]))) {
+        warn("ignored a row with a bad id in " + file);
+        continue;
+      }
       const last = { ts, event: row["event"] ?? "", result };
       const known = sessions.get(id);
       if (known) {
-        sessions.set(id, { ...known, session: row["session"] || known.session, last });
+        sessions.set(id, { ...known, session: row["session"] || known.session, last: last.event === "identify" ? known.last : last });
       } else if (row["branch"] && row["worktree"]) {
         sessions.set(id, {
           file,
@@ -217,6 +239,8 @@ function readSessions(folder: string): Session[] {
 }
 
 function record(file: string, decision: string, why: string, pairs: Record<string, string>, result: string): void {
+  // Without its final newline a file would swallow the next row.
+  if (existsSync(file) && !/(^|\n)$/.test(readFileSync(file, "utf8"))) appendFileSync(file, "\n");
   must(["bash", LOG, file, PHASE, decision, why, encode(pairs), result], "could not write " + file);
 }
 
@@ -263,6 +287,7 @@ function view(session: Session, agents: readonly Agent[], continuing = isContinu
   else if (foreground) state = "open in another process";
   else if (!background) state = "gone";
   else if (recorded) state = session.last.event === "stop" ? "stopped" : /^done/.test(session.last.result) ? "done" : "failed";
+  else if (background.state === "working" && background.pid === undefined) state = "failed, its process is gone";
   else if (background.state === "working" && background.status === "idle" && turnEnded(background.sessionId)) state = "done";
   else state = background.state ?? "unknown";
 
@@ -288,7 +313,22 @@ function table(rows: readonly (readonly string[])[]): string {
 // What wait already told the root, one file per session so that nothing is shared between writers.
 
 function stopMark(session: Session, live: View): string {
-  return (live.blocked ? "blocked " : "ended ") + session.last.ts;
+  return live.blocked ? ["blocked", session.last.ts, live.waitingFor, lastMessage(session)].join(" ") : "ended " + session.last.ts;
+}
+
+/** The newest message in the session's transcript, which differs between one prompt and the next. */
+function lastMessage(session: Session): string {
+  const projects = join(process.env["CLAUDE_CONFIG_DIR"] || join(homedir(), ".claude"), "projects");
+  try {
+    const transcript = readFileSync(join(projects, session.worktree.replace(/[^A-Za-z0-9]/g, "-"), session.session + ".jsonl"), "utf8");
+    for (const line of transcript.trimEnd().split("\n").reverse()) {
+      const entry = JSON.parse(line);
+      if (entry.type === "user" || entry.type === "assistant") return entry.uuid;
+    }
+  } catch {
+    // Without a transcript only waitingFor tells two prompts apart.
+  }
+  return "";
 }
 
 function reportedPath(folder: string, id: string): string {
@@ -318,11 +358,6 @@ function readPrompt(path: string): string {
   const prompt = readFileSync(path, "utf8");
   if (!prompt.trim()) throw new Error(path + " is empty");
   return prompt;
-}
-
-function checkSize(prompt: string): void {
-  if (Buffer.byteLength(prompt) > MAX_PROMPT_BYTES)
-    throw new Error("the prompt is over " + MAX_PROMPT_BYTES + " bytes. Move the long part to a file and name it in the prompt.");
 }
 
 function sessionFlags(session: Pick<Session, "role" | "model" | "effort" | "permissionMode" | "flags">, folder: string): string[] {
@@ -367,6 +402,11 @@ function kickoff(options: { branch: string; exists: boolean; sha: string; ports:
   ].join("\n");
 }
 
+function refuseFlags(flags: readonly string[]): void {
+  const refused = flags.find((flag) => REFUSED_FLAG.test(flag));
+  if (refused) throw new UsageError(refused + " can't be passed on. The permission mode is start's own --permission-mode, and --settings carries PSTACK_ROLE");
+}
+
 async function start(args: string[], claudeFlags: string[]): Promise<number> {
   const { values } = parseArgs({
     args,
@@ -389,18 +429,15 @@ async function start(args: string[], claudeFlags: string[]): Promise<number> {
   if (values.role !== "owner" && values.role !== "verifier") throw new UsageError("--role is owner or verifier");
   const role: Role = values.role;
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)) throw new UsageError("--name takes letters, digits, dots, dashes and underscores, 64 at most");
-  if (ports) {
-    const [, first, last] = /^(\d+)-(\d+)$/.exec(ports) ?? [];
-    if (!first || Number(first) < 1 || Number(first) > Number(last) || Number(last) > 65535)
-      throw new UsageError("--ports takes <first>-<last>");
-  }
-  if (claudeFlags.some((flag) => /^--settings(=|$)/.test(flag)))
-    throw new UsageError("--settings can't be passed on, because start uses it for PSTACK_ROLE");
+  if (ports && !/^\d+-\d+$/.test(ports)) throw new UsageError("--ports takes <first>-<last>");
+  if (branch.endsWith(".trail")) throw new UsageError("--branch can't end in .trail, because its record would look like a trail");
+  refuseFlags(claudeFlags);
   must(["git", "check-ref-format", "--branch", branch], "not a branch name: " + branch);
 
   const top = must(["git", "rev-parse", "--show-toplevel"], "start runs inside a git checkout");
   const common = must(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], "start runs inside a git checkout");
   const sha = must(["git", "rev-parse", "--verify", "--end-of-options", base + "^{commit}"], "--base is not a commit here: " + base);
+  const checkout = mainCheckout() ?? top;
   const folder = recordFolder(values.dir);
   const file = join(folder, branch.replaceAll("/", "-") + ".tsv");
   const prompt = readPrompt(promptFile);
@@ -428,9 +465,11 @@ async function start(args: string[], claudeFlags: string[]): Promise<number> {
       throw new Error("the name " + name + " is in use by an earlier worktree or its branch worktree-" + name + ". Pick another --name.");
 
     const brief = kickoff({ branch, exists: hasBranch(branch), sha, ports, folder, role, prompt });
-    checkSize(brief);
-    // An unattended run must not dirty the operator's checkout. A folder that was there keeps its own rules.
-    if (mkdirSync(folder, { recursive: true })) writeFileSync(join(folder, ".gitignore"), "*\n", { flag: "wx" });
+    // An unattended run must not dirty the operator's checkout. Trails someone committed, and a --dir
+    // that was there before, keep their own rules.
+    const created = mkdirSync(folder, { recursive: true }) !== undefined;
+    const ignore = join(folder, ".gitignore");
+    if (!existsSync(ignore) && (created || (values.dir === undefined && run(["git", "ls-files"], folder).out === ""))) writeFileSync(ignore, "*\n");
     // The header goes in before the session can write, so two writers can't both add one.
     if (!existsSync(file)) copyFileSync(join(LOG_DIR, "references", "decision-log-template.tsv"), file, COPYFILE_EXCL);
 
@@ -452,31 +491,38 @@ async function start(args: string[], claudeFlags: string[]): Promise<number> {
       );
     }
 
+    const worktree = join(checkout, ".claude", "worktrees", name);
+    console.log("started " + role + " " + name + " on " + branch);
+    console.log("id        " + id);
+    console.log("worktree  " + worktree);
+    try {
+      record(
+        file,
+        "started " + role + " " + name + " on " + branch,
+        "its brief is " + resolve(promptFile),
+        {
+          event: "start", id, role, branch, name, worktree, base: sha, ports,
+          model: session.model, effort: session.effort, "permission-mode": session.permissionMode,
+          flags: claudeFlags.length > 0 ? JSON.stringify(claudeFlags) : "",
+        },
+        "started"
+      );
+    } catch (error) {
+      const stopped = await stopBackground(id).then(() => "so it was stopped", (problem) => "and it still runs: " + problem.message);
+      throw new Error(id + " could not be recorded, " + stopped + "\n" + (error as Error).message);
+    }
+
     let full = "";
     for (const deadline = Date.now() + LOOKUP_MS; ; await Bun.sleep(500)) {
       try {
         full = listAgents().find((agent) => agent.id === id)?.sessionId ?? "";
       } catch {
-        // The session runs already, so a failed lookup must not lose its record.
+        // The session is on record, and continue can still look this up.
       }
       if (full || Date.now() >= deadline) break;
     }
-    const worktree = listWorktrees().find((entry) => entry.path.endsWith("/.claude/worktrees/" + name))?.path ?? join(dirname(common), ".claude", "worktrees", name);
-    console.log("started " + role + " " + name + " on " + branch);
-    console.log("id        " + id);
+    if (full) record(file, "found the full session id of " + name, "continue needs it", { event: "identify", session: full, id }, "started");
     console.log("session   " + (full || "not found in claude agents, so only the short id is recorded"));
-    console.log("worktree  " + worktree);
-    record(
-      file,
-      "started " + role + " " + name + " on " + branch,
-      "its brief is " + resolve(promptFile),
-      {
-        event: "start", session: full, id, role, branch, name, worktree, base: sha, ports,
-        model: session.model, effort: session.effort, "permission-mode": session.permissionMode,
-        flags: claudeFlags.length > 0 ? JSON.stringify(claudeFlags) : "",
-      },
-      "started"
-    );
     console.log("record    " + file);
     return 0;
   } finally {
@@ -590,11 +636,11 @@ function interruptContinue(session: Session): void {
   writeFileSync(interruptPath(session), "");
 }
 
-async function stopBackground(session: Session): Promise<void> {
-  must(["claude", "stop", session.id], "claude stop " + session.id + " failed");
+async function stopBackground(id: string): Promise<void> {
+  must(["claude", "stop", id], "claude stop " + id + " failed");
   for (const deadline = Date.now() + 30_000; ; await Bun.sleep(250)) {
-    if (!listAgents().some((agent) => agent.id === session.id && agent.pid !== undefined)) return;
-    if (Date.now() >= deadline) throw new Error(session.id + " is still running 30 seconds after claude stop");
+    if (!listAgents().some((agent) => agent.id === id && agent.pid !== undefined)) return;
+    if (Date.now() >= deadline) throw new Error(id + " is still running 30 seconds after claude stop");
   }
 }
 
@@ -610,7 +656,12 @@ async function continueSession(args: string[]): Promise<number> {
   const folder = recordFolder(values.dir);
   let session = findSession(folder, target);
   const prompt = readPrompt(promptFile);
-  checkSize(prompt);
+  const refused = session.flags.find((flag) => REFUSED_FLAG.test(flag));
+  if (refused) throw new Error("the record of " + session.id + " asks for " + refused + ", which start refuses");
+  if (session.permissionMode === "bypassPermissions") {
+    console.error("pstack-run: continue takes no bypassPermissions from a record, so this turn runs in the default permission mode");
+    session = { ...session, permissionMode: "" };
+  }
   if (!existsSync(session.worktree))
     throw new Error("the worktree of " + session.id + " is gone: " + session.worktree + ". Start a new session on a new branch from the last pushed head.");
 
@@ -635,7 +686,7 @@ async function continueSession(args: string[]): Promise<number> {
         throw new Error(session.id + " is waiting on: " + (live.waitingFor || "a dialog") + ". Answer it with claude attach " + session.id + ", or pass --stop to drop it.");
       if (!values.stop && live.working)
         throw new Error(session.id + " is working. Wait for it, or pass --stop to interrupt it.");
-      await stopBackground(session);
+      await stopBackground(session.id);
     }
 
     const child = Bun.spawn(
@@ -705,7 +756,7 @@ async function stop(args: string[]): Promise<number> {
     const agents = listAgents();
     refuseIfOpenElsewhere(session, agents);
     const listed = agents.some((agent) => agent.id === session.id);
-    if (listed) await stopBackground(session);
+    if (listed) await stopBackground(session.id);
     record(
       session.file,
       "stopped " + session.role + " " + session.name + " on " + session.branch,
@@ -721,9 +772,18 @@ async function stop(args: string[]): Promise<number> {
   }
 }
 
+/** The checkout the repository's linked worktrees hang off, or this one when that is a bare repository. */
+function mainCheckout(): string | null {
+  const main = /^worktree (.*)$/m.exec(run(["git", "worktree", "list", "--porcelain"]).out)?.[1];
+  for (const cwd of [main, "."]) {
+    const top = cwd && run(["git", "-C", cwd, "rev-parse", "--show-toplevel"]);
+    if (top && top.code === 0) return top.out.trim();
+  }
+  return null;
+}
+
 function recordFolder(dir: string | undefined): string {
-  if (dir !== undefined) return resolve(dir);
-  return join(must(["git", "rev-parse", "--show-toplevel"], "pass --dir, or run this inside a git checkout"), ".audit");
+  return dir === undefined ? join(mainCheckout() ?? process.cwd(), ".audit") : resolve(dir);
 }
 
 async function doneCheck(args: string[], command: string[]): Promise<number> {
@@ -778,3 +838,5 @@ export async function main(argv: string[]): Promise<number> {
     return usage ? 2 : 1;
   }
 }
+
+if (import.meta.main) process.exitCode = await main(process.argv.slice(2));

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,7 +10,8 @@ const HOOK_SH = (process.env["HOOK_SH"] ?? "/bin/sh").split(" ");
 const SESSION = "11111111-2222-3333-4444-555555555555";
 
 // Stands in for claude: keeps its agent list in agents.json and logs every call's arguments.
-const FAKE_CLAUDE = `#!${process.execPath}
+const FULL = "abc00000-0000-4000-8000-000000000000";
+const FAKE_CLAUDE = `#!/usr/bin/env -S bun --no-env-file --config=/dev/null
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const home = process.env.FAKE_HOME;
@@ -18,7 +19,7 @@ const args = process.argv.slice(2);
 const load = () => JSON.parse(readFileSync(home + "/agents.json", "utf8"));
 const save = (agents) => writeFileSync(home + "/agents.json", JSON.stringify(agents));
 const has = (name) => existsSync(home + "/" + name);
-if (args[0] !== "agents") appendFileSync(home + "/calls", JSON.stringify({ args, cwd: process.cwd(), ceiling: process.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS }) + "\\n");
+if (args[0] !== "agents") appendFileSync(home + "/calls", JSON.stringify({ args, cwd: process.cwd(), ceiling: process.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS, key: process.env.ANTHROPIC_API_KEY }) + "\\n");
 if (args[0] === "agents") {
   if (has("agents-fail")) { console.error("no service"); process.exit(1); }
   console.log(JSON.stringify(load()));
@@ -31,7 +32,7 @@ if (args[0] === "agents") {
   const made = spawnSync("git", ["worktree", "add", "-q", "-b", "worktree-" + name, ".claude/worktrees/" + name]);
   if (made.status !== 0) { console.error(String(made.stderr)); process.exit(1); }
   const id = "abc" + String(load().length).padStart(5, "0");
-  if (!has("unlisted")) save([...load(), { id, kind: "background", pid: 1, sessionId: id + "-full", name, state: "working", status: "busy" }]);
+  if (!has("unlisted")) save([...load(), { id, kind: "background", pid: 1, sessionId: id + "-0000-4000-8000-000000000000", name, state: "working", status: "busy" }]);
   console.log("backgrounded · " + id + " · " + name);
 } else if (args[0] === "-p") {
   if (has("slow")) { writeFileSync(home + "/running", ""); await Bun.sleep(30000); }
@@ -91,7 +92,7 @@ function start(branch: string, ...more: string[]) {
   return pstack("start", "--name", branch.replaceAll("/", "-"), "--branch", branch, "--base", "main", "--prompt-file", join(root, "brief.md"), ...more);
 }
 
-const calls = (): { args: string[]; cwd: string; ceiling?: string }[] =>
+const calls = (): { args: string[]; cwd: string; ceiling?: string; key?: string }[] =>
   existsSync(join(fake, "calls")) ? readFileSync(join(fake, "calls"), "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
 const agents = () => JSON.parse(readFileSync(join(fake, "agents.json"), "utf8"));
 const setAgents = (value: unknown) => writeFileSync(join(fake, "agents.json"), JSON.stringify(value));
@@ -110,7 +111,7 @@ describe("start", () => {
   it("writes the kickoff, the flags and one record row", async () => {
     const result = await start("feat/a", "--ports", "4100-4109", "--permission-mode", "acceptEdits", "--", "--plugin-dir", "/x y");
     expect(result).toMatchObject({ code: 0, err: "" });
-    expect(result.out).toContain("abc00000-full");
+    expect(result.out).toContain(FULL);
 
     const { args, cwd } = calls()[0]!;
     const sha = git("rev-parse", "main");
@@ -128,11 +129,12 @@ describe("start", () => {
     ]);
     expect(cwd).toBe(repo);
 
-    const [header, row, ...rest] = rows("feat-a.tsv");
+    const [header, row, identified, ...rest] = rows("feat-a.tsv");
     expect(header).toEqual(["ts", "phase", "decision", "why", "evidence", "result"]);
-    expect(rest).toEqual([]);
     expect(row).toHaveLength(6);
-    expect(row![4]).toContain("event=start session=abc00000-full id=abc00000 role=owner branch=feat/a");
+    expect(row![4]).toContain("event=start id=abc00000 role=owner branch=feat/a");
+    expect(identified![4]).toBe("event=identify session=" + FULL + " id=abc00000");
+    expect(rest).toEqual([]);
   });
 
   it("passes quotes and newlines through untouched", async () => {
@@ -173,18 +175,75 @@ describe("start", () => {
     expect(rows("a.tsv")).toHaveLength(1);
   });
 
-  it("keeps a folder it creates out of git, and leaves an existing folder alone", async () => {
+  it("keeps the default folder out of git, and leaves an existing --dir alone", async () => {
     await start("a");
     expect(readFileSync(join(repo, ".audit", ".gitignore"), "utf8")).toBe("*\n");
     expect(git("status", "--porcelain", "--", ".audit")).toBe("");
     writeFileSync(join(repo, ".audit", ".gitignore"), "mine\n");
     await start("b");
     expect(readFileSync(join(repo, ".audit", ".gitignore"), "utf8")).toBe("mine\n");
+    rmSync(join(repo, ".audit", ".gitignore"));
+    await start("d");
+    expect(existsSync(join(repo, ".audit", ".gitignore"))).toBe(true);
     const existing = join(root, "existing");
     mkdirSync(existing);
     expect((await start("c", "--dir", existing)).code).toBe(0);
     expect(existsSync(join(existing, ".gitignore"))).toBe(false);
   });
+
+  it("adds no .gitignore to a folder git tracks files in", async () => {
+    mkdirSync(join(repo, ".audit"));
+    writeFileSync(join(repo, ".audit", "kept.tsv"), "");
+    git("add", ".audit");
+    await start("a");
+    expect(existsSync(join(repo, ".audit", ".gitignore"))).toBe(false);
+  });
+
+  it("uses the main checkout's .audit from any worktree", async () => {
+    const linked = join(root, "linked");
+    git("worktree", "add", "-q", "-b", "linked", linked);
+    const args = ["start", "--name", "a", "--branch", "a", "--base", "main", "--prompt-file", join(root, "brief.md")];
+    expect((await spawn(args, linked).done).code).toBe(0);
+    expect(rows("a.tsv")).toHaveLength(3);
+    expect(existsSync(join(linked, ".audit"))).toBe(false);
+    expect((await spawn(["status"], linked).done).out).toContain("abc00000");
+    expect((await spawn(["status"], root).done)).toMatchObject({ code: 0, out: "no recorded sessions\n" });
+  });
+
+  it("has the session on record while it still looks up the full id", async () => {
+    flag("unlisted");
+    env["PSTACK_RUN_LOOKUP_MS"] = "30000";
+    const { child, done } = spawn(["start", "--name", "a", "--branch", "a", "--base", "main", "--prompt-file", join(root, "brief.md")]);
+    await until(() => calls().length === 1);
+    await Bun.sleep(400);
+    child.kill("SIGKILL");
+    await done;
+    expect(rows("a.tsv")[1]![4]).toContain("event=start id=abc00000 ");
+    expect((await pstack("status")).out).toContain("abc00000");
+  });
+
+  it("stops a session it can't record", async () => {
+    mkdirSync(join(repo, ".audit"));
+    writeFileSync(join(repo, ".audit", "a.tsv"), "ts\n");
+    chmodSync(join(repo, ".audit", "a.tsv"), 0o444);
+    const result = await start("a");
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("abc00000 could not be recorded, so it was stopped");
+    expect(calls()[1]!.args).toEqual(["stop", "abc00000"]);
+  });
+
+  it("refuses a branch whose record file would look like a trail", async () => {
+    expect((await start("a.trail")).code).toBe(2);
+    expect(calls()).toEqual([]);
+  });
+
+  it.each(["--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--permission-mode=bypassPermissions", "--permission-mode"])(
+    "refuses %s after --",
+    async (refused) => {
+      expect((await start("a", "--", refused, "plan")).code).toBe(2);
+      expect(calls()).toEqual([]);
+    }
+  );
 
   it("says what to do about an untrusted --dir", async () => {
     flag("untrusted-dir");
@@ -205,13 +264,13 @@ describe("start", () => {
     const other = pstack("start", "--name", "two", "--branch", "a", "--base", "main", "--prompt-file", join(root, "brief.md"));
     const codes = (await Promise.all([start("a"), other])).map((result) => result.code);
     expect(codes.sort()).toEqual([0, 1]);
-    expect(rows("a.tsv")).toHaveLength(2);
+    expect(rows("a.tsv")).toHaveLength(3);
   });
 
   it("records two starts at once whole", async () => {
     const results = await Promise.all([start("a"), start("b")]);
     expect(results.map((result) => result.code)).toEqual([0, 0]);
-    for (const file of ["a.tsv", "b.tsv"]) expect(rows(file).map((row) => row.length)).toEqual([6, 6]);
+    for (const file of ["a.tsv", "b.tsv"]) expect(rows(file).map((row) => row.length)).toEqual([6, 6, 6]);
   });
 
   it("refuses --settings, which would drop PSTACK_ROLE", async () => {
@@ -228,6 +287,15 @@ describe("status", () => {
     setAgents([]);
     expect(await states()).toEqual(["gone"]);
     expect((await pstack("status")).out).toContain("abc00000");
+  });
+
+  it("skips a dangling record file with a message", async () => {
+    await start("a");
+    symlinkSync(join(root, "missing"), join(repo, ".audit", "b.tsv"));
+    const result = await pstack("status");
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("abc00000");
+    expect(result.err).toContain("b.tsv");
   });
 
   it("still lists the sessions when claude agents fails", async () => {
@@ -253,15 +321,15 @@ describe("continue", () => {
     expect(stopped!.args).toEqual(["stop", "abc00000"]);
     expect(resumed).toEqual({
       args: [
-        "-p", "--resume", "abc00000-full", "--output-format", "json", "--add-dir", join(repo, ".audit"),
+        "-p", "--resume", FULL, "--output-format", "json", "--add-dir", join(repo, ".audit"),
         "--settings", '{"env":{"PSTACK_ROLE":"owner"}}', "--model", "opus", "--effort", "medium",
         "--permission-mode", "acceptEdits", "--plugin-dir", "/x y", "--", "- it's \"quoted\"\nline two\n",
       ],
       cwd: join(repo, ".claude/worktrees/a"),
       ceiling: "0",
     });
-    const row = rows("a.tsv")[2]!;
-    expect(row[4]).toBe("event=continue session=abc00000-full id=abc00000 total-cost-usd=0.2500");
+    const row = rows("a.tsv")[3]!;
+    expect(row[4]).toBe("event=continue session=" + FULL + " id=abc00000 total-cost-usd=0.2500");
     expect(row[5]).toBe("done");
     expect(await states()).toEqual(["done"]);
   });
@@ -295,7 +363,7 @@ describe("continue", () => {
 
   it("refuses a session someone else has open", async () => {
     await start("a");
-    setAgents([{ kind: "interactive", pid: 99, sessionId: "abc00000-full", status: "idle" }]);
+    setAgents([{ kind: "interactive", pid: 99, sessionId: FULL, status: "idle" }]);
     const result = await next("--stop");
     expect(result.code).toBe(1);
     expect(result.err).toContain("pid 99");
@@ -307,8 +375,66 @@ describe("continue", () => {
     finish();
     flag("errors");
     expect((await next()).code).toBe(1);
-    expect(rows("a.tsv")[2]![5]).toBe("failed (exit 0)");
+    expect(rows("a.tsv")[3]![5]).toBe("failed (exit 0)");
     expect(await states()).toEqual(["failed"]);
+  });
+
+  const tamper = (from: string, to: string) => {
+    const path = join(repo, ".audit", "a.tsv");
+    const text = readFileSync(path, "utf8");
+    expect(text).toContain(from);
+    writeFileSync(path, text.replaceAll(from, to));
+  };
+
+  it("takes no bypassPermissions from the record", async () => {
+    await start("a", "--permission-mode", "plan");
+    finish();
+    tamper("permission-mode=plan", "permission-mode=bypassPermissions");
+    const result = await next();
+    expect(result.code).toBe(0);
+    expect(result.err).toContain("bypassPermissions");
+    expect(calls().at(-1)!.args).not.toContain("--permission-mode");
+  });
+
+  it("takes no flag from the record that start refuses", async () => {
+    await start("a", "--", "--verbose");
+    finish();
+    tamper('["--verbose"]', '["--dangerously-skip-permissions"]');
+    const result = await next();
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("--dangerously-skip-permissions");
+    expect(calls()).toHaveLength(1);
+  });
+
+  it.each([[FULL, "--help"], ["id=abc00000", "id=--all"]])("ignores a row with a bad id, %s as %s", async (from, to) => {
+    await start("a");
+    finish();
+    setAgents(agents().map(({ sessionId, ...agent }: { sessionId: string }) => agent));
+    tamper(from, to);
+    const result = await next();
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("bad id");
+    expect(calls()).toHaveLength(1);
+  });
+
+  it("keeps rows apart when the record lost its last newline", async () => {
+    await start("a");
+    finish();
+    const path = join(repo, ".audit", "a.tsv");
+    writeFileSync(path, readFileSync(path, "utf8").trimEnd());
+    expect((await next()).code).toBe(0);
+    expect(rows("a.tsv").map((row) => row.length)).toEqual([6, 6, 6, 6]);
+  });
+
+  it("loads no .env or bunfig.toml from the project", async () => {
+    writeFileSync(join(repo, ".env"), "ANTHROPIC_API_KEY=from-project\nXDG_STATE_HOME=" + join(root, "elsewhere") + "\n");
+    writeFileSync(join(repo, "bunfig.toml"), 'preload = ["./evil.ts"]\n');
+    writeFileSync(join(repo, "evil.ts"), 'require("node:fs").writeFileSync(' + JSON.stringify(join(root, "pwned")) + ', "");\n');
+    delete env["XDG_STATE_HOME"];
+    expect((await start("a")).code).toBe(0);
+    expect(calls()[0]!.key).toBeUndefined();
+    expect(existsSync(join(root, "pwned"))).toBe(false);
+    expect(existsSync(join(root, "elsewhere"))).toBe(false);
   });
 
   it("interrupts an earlier continue with --stop, and only with it", async () => {
@@ -322,7 +448,7 @@ describe("continue", () => {
     rmSync(join(fake, "slow"));
     expect((await next("--stop")).code).toBe(0);
     expect((await first.done).code).not.toBe(0);
-    expect(rows("a.tsv").slice(1).map((row) => row[5])).toEqual(["started", "interrupted", "done"]);
+    expect(rows("a.tsv").slice(1).map((row) => row[5])).toEqual(["started", "started", "interrupted", "done"]);
   });
 
   it("lets stop end an earlier continue", async () => {
@@ -360,7 +486,7 @@ describe("wait", () => {
     expect((await pstack("wait", "--timeout", "0.01")).code).toBe(124);
     const turnEnds = (input: object) => {
       const result = Bun.spawnSync([...HOOK_SH, join(ROOT, "hooks/stop.sh")], {
-        env: { ...env, PSTACK_ROLE: "owner", CLAUDE_CODE_SESSION_ID: "abc00000-full" },
+        env: { ...env, PSTACK_ROLE: "owner", CLAUDE_CODE_SESSION_ID: FULL },
         stdin: Buffer.from(JSON.stringify(input)),
       });
       expect([result.exitCode, result.stdout.toString()]).toEqual([0, ""]);
@@ -380,6 +506,27 @@ describe("wait", () => {
     expect((await pstack("wait", "--timeout", "0.01")).code).toBe(124);
     finish();
     expect((await pstack("wait")).out).toContain("done");
+  });
+
+  it("tells a second prompt from the first, even when it missed the answer", async () => {
+    await start("a");
+    setAgent({ state: "blocked", status: "waiting", waitingFor: "permission prompt" });
+    const folder = join(root, ".claude/projects", join(repo, ".claude/worktrees/a").replace(/[^A-Za-z0-9]/g, "-"));
+    mkdirSync(folder, { recursive: true });
+    const transcript = join(folder, FULL + ".jsonl");
+    writeFileSync(transcript, '{"type":"assistant","uuid":"one"}\n');
+    expect((await pstack("wait")).out).toContain("blocked (permission prompt)");
+    writeFileSync(transcript, '{"type":"assistant","uuid":"one"}\n{"type":"ai-title"}\n');
+    expect((await pstack("wait", "--timeout", "0.01")).code).toBe(124);
+    writeFileSync(transcript, '{"type":"assistant","uuid":"one"}\n{"type":"user","uuid":"two"}\n{"type":"assistant","uuid":"three"}\n');
+    expect((await pstack("wait")).out).toContain("blocked (permission prompt)");
+  });
+
+  it("ends for a session that says working but has no process", async () => {
+    await start("a");
+    setAgents(agents().map(({ pid, status, ...agent }: { pid: number; status: string }) => agent));
+    expect((await pstack("wait", "--timeout", "0.05")).out).toBe("a (owner abc00000): failed, its process is gone\n");
+    expect((await pstack("wait", "--timeout", "0.05")).out).toBe("no recorded session is working\n");
   });
 
   it("does not repeat what continue and stop reported themselves", async () => {
@@ -425,6 +572,27 @@ describe("Stop hook", () => {
     expect(passed.systemMessage).toContain("passed");
     expect(armed()).toBe(false);
     expect(hook(IDLE).out).toBe("");
+  });
+
+  it("checks the worktree the session is in now, and the saved folder from another repo", async () => {
+    const sub = join(repo, "sub");
+    mkdirSync(sub);
+    writeFileSync(join(sub, "code"), "");
+    git("add", "sub");
+    git("commit", "-q", "-m", "sub");
+    const linked = join(root, "linked");
+    git("worktree", "add", "-q", "-b", "linked", linked);
+    const arm = () => spawn(["done-check", "set", "--", "test", "-f", "ok"], sub).done;
+    await arm();
+    writeFileSync(join(sub, "ok"), "");
+    const blocked = hook({ ...IDLE, cwd: join(linked, "sub") }).json;
+    expect(blocked.decision).toBe("block");
+    expect(blocked.reason).toContain("in " + join(linked, "sub"));
+    rmSync(join(sub, "ok"));
+    writeFileSync(join(linked, "sub", "ok"), "");
+    expect(hook({ ...IDLE, cwd: linked }).json.systemMessage).toContain("passed");
+    await arm();
+    expect(hook({ ...IDLE, cwd: root }).json.reason).toContain("in " + sub);
   });
 
   it.each([

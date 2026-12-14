@@ -1,6 +1,6 @@
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 // The Stop hook's own timeout in hooks/hooks.json is 600 s. The check has to end first.
 const CHECK_TIMEOUT_MS = Number(process.env["PSTACK_DONE_CHECK_TIMEOUT_MS"] || 540_000);
@@ -13,6 +13,14 @@ interface DoneCheck {
   readonly command: readonly string[];
   readonly cwd: string;
   readonly setAt: string;
+  readonly place: Place | null;
+}
+
+/** Where a folder sits in its repository, so the same spot can be found in another worktree. */
+interface Place {
+  readonly repo: string;
+  readonly top: string;
+  readonly subfolder: string;
 }
 
 type CheckRun =
@@ -41,6 +49,22 @@ function parseCheck(text: string): DoneCheck {
   if (!Array.isArray(value?.command) || value.command.length === 0 || typeof value.cwd !== "string")
     throw new Error("not a done check");
   return value;
+}
+
+function findPlace(cwd: string): Place | null {
+  try {
+    const git = Bun.spawnSync(["git", "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel", "--show-prefix"], { cwd });
+    const [repo, top, subfolder = ""] = git.stdout.toString().split("\n");
+    return git.exitCode === 0 && repo && top ? { repo, top, subfolder } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The session can have moved into a worktree since the check was set, and its work is there. */
+function currentFolder(check: DoneCheck, cwd: unknown): string {
+  const now = typeof cwd === "string" && check.place ? findPlace(cwd) : null;
+  return now && now.repo === check.place?.repo ? resolve(now.top, check.place.subfolder) : check.cwd;
 }
 
 async function runCheck(check: DoneCheck): Promise<CheckRun> {
@@ -88,7 +112,8 @@ function outcome(run: CheckRun): string {
 
 export async function setCheck(command: readonly string[]): Promise<void> {
   const path = checkPath(currentSession());
-  const check: DoneCheck = { command, cwd: process.cwd(), setAt: new Date().toISOString() };
+  const cwd = process.cwd();
+  const check: DoneCheck = { command, cwd, setAt: new Date().toISOString(), place: findPlace(cwd) };
   // Armed before the first run, so a Bash timeout during a slow check can't leave it unarmed.
   mkdirSync(join(stateRoot(), "done-check"), { recursive: true });
   writeFileSync(path + ".new", JSON.stringify(check) + "\n");
@@ -99,10 +124,7 @@ export async function setCheck(command: readonly string[]): Promise<void> {
     throw new Error("not armed, the check " + outcome(run) + "\nGive the command as separate words, or as: -- sh -c '<shell line>'");
   }
   if (run.output) console.log(run.output);
-  console.log("armed: " + describe(check) + "\nin " + check.cwd + "\nfirst run " + outcome(run));
-  if (run.kind === "exited" && run.code === 0)
-    console.log("It passes already. Make sure it can fail while the work is unfinished.");
-}
+  console.log("armed: " + describe(check) + "\nin " + check.cwd + "\nfirst run " + outcome(run));}
 
 export function clearCheck(reason: string): void {
   const path = checkPath(currentSession());
@@ -152,6 +174,7 @@ export async function stopHook(): Promise<void> {
   let check: DoneCheck;
   try {
     check = parseCheck(readFileSync(path, "utf8"));
+    check = { ...check, cwd: currentFolder(check, input.cwd) };
   } catch {
     return letGo("the done check in " + path + " can't be read, so it did not run and this stop went through.");
   }

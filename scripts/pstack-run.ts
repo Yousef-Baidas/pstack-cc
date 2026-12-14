@@ -23,10 +23,11 @@ pstack-run wait [--dir <folder>] [--timeout <minutes>]
     Returns when a recorded session ends its turn or blocks on a question or permission
     prompt, and names it. Also when a session sits idle for 5 minutes without ending its turn
     ("needs a look"), as after a refused permission prompt, unless it waits on a /loop, subagent,
-    workflow or monitor, and when its process has been gone for 90 seconds. Each stop is reported once, also across calls. Returns at once
-    when every session has ended and been reported. Exits 124 at the timeout. Run it as a
-    background command to be woken. It can miss a second prompt inside a subagent, and a turn
-    the operator started that ended between two looks, so check status now and then.
+    workflow or monitor, and when its process has been gone for 90 seconds. Each stop is
+    reported once, also across calls. Returns at once when every session has ended and been
+    reported. Exits 124 at the timeout. Run it as a background command to be woken. It can miss
+    a second prompt inside a subagent, and a turn the operator started that ended between two
+    looks, so check status now and then.
 pstack-run continue <branch|id> --prompt-file <f> [--stop] [--dir <folder>]
     Gives the session its next prompt with claude -p --resume and prints the JSON result
     when that turn ends, so run it as a background command. Stops an idle process first.

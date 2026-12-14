@@ -58,9 +58,10 @@ A session that pstack-run started, and its subagents, may not change that folder
 permission mode. A deny rule stops the file tools there, and the shell writes Claude Code
 recognizes. A hook refuses shell commands and MCP calls whose text names the folder, even to
 read it, or that move or delete a folder above it. It refuses a call it can't check, so without
-Bun such a session runs no commands and edits no files.
+Bun such a session runs no commands and edits no files. pstack-run also refuses to start or
+continue a session from inside one.
 All this reads the text of a call, so it is no wall: a script written to a file first, a command
-that hides the path, another claude the session starts itself, or a change
+that hides the path or clears PSTACK_ROLE, another claude the session starts itself, or a change
 to pstack-run's own files gets past it. A container or a separate user account would stop those.
 
 Exits 0 on success, 1 on a failure or refusal, 2 on a usage error, and continue passes on the
@@ -404,6 +405,12 @@ function sessionSettings(role: Role): string {
       PreSkillShellCommand: [{ matcher: "Bash|PowerShell", hooks }],
     },
   });
+}
+
+/** A session could start or continue one in a wider permission mode than its own. */
+function refuseInsideSession(command: string): void {
+  if (process.env["PSTACK_ROLE"])
+    throw new Error("a session that pstack-run started can't " + command + " one. Report to the session that started this one.");
 }
 
 function sessionFlags(session: Pick<Session, "role" | "model" | "effort" | "permissionMode" | "flags">, folder: string): string[] {
@@ -850,12 +857,14 @@ export async function main(argv: string[]): Promise<number> {
     if (split !== -1 && command !== "start" && command !== "done-check") throw new UsageError(command + " takes nothing after --");
     switch (command) {
       case "start":
+        refuseInsideSession(command);
         return await start(args, rest);
       case "status":
         return status(args);
       case "wait":
         return await wait(args);
       case "continue":
+        refuseInsideSession(command);
         return await continueSession(args);
       case "stop":
         return await stop(args);

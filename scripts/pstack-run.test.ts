@@ -817,6 +817,16 @@ describe("guard on the launch settings", () => {
     denied(bash("rm -r '" + state + "'"));
     denied(bash("rm -r ../my\\ state/pstack-cc"));
   });
+
+  it.each(["start", "continue"])("refuses %s from inside a session it started", async (command) => {
+    env["PSTACK_ROLE"] = "owner";
+    const result = command === "start" ? await start("a", "--permission-mode", "auto") : await pstack("continue", "a", "--prompt-file", join(root, "next.md"));
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("can't " + command);
+    expect(calls()).toEqual([]);
+    expect((await pstack("status")).code).toBe(0);
+    expect((await pstack("done-check", "set", "--", "true")).code).toBe(0);
+  });
 });
 
 describe("Stop hook", () => {

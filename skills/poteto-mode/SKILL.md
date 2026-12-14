@@ -17,7 +17,7 @@ The Principles section below grounds every trigger. In your reply, name each pri
 The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
-- Starting any agent, whether a subagent or a background session → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Keep the rest of the kickoff to the goal and the task, plus the branch or commit to check out for an agent in its own worktree.
+- Starting any agent, whether a subagent or a background session → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. `pstack-run start` writes that line itself. Keep the rest of the kickoff to the goal and the task, plus the branch or commit to check out for an agent in its own worktree.
 - A fork you could settle by running something → prototype it per `playbooks/prototype.md` instead of asking.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
@@ -83,7 +83,9 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-**Use `subagent_type: "pstack-cc:poteto-agent"` for any subagent you spawn directly inside a playbook step.** The chat that receives `/pstack-cc:poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) set their own `subagent_type`. Respect it.
+**Use `subagent_type: "pstack-cc:poteto-agent"` for any subagent you spawn directly inside a playbook step.** The chat that receives `/pstack-cc:poteto-mode` runs the playbook itself. Routed workflow skills (`arena`, `interrogate`, `show-me-your-work`, `swarm`) set their own `subagent_type`. Respect it.
+
+**Background sessions are for work that must outlive the chat,** such as the root of an overnight run, a PR owner, or that PR's verifier. Everything else stays a subagent. `pstack-run` in a playbook means `../../scripts/pstack-run` from this file, which starts, continues, and tracks these sessions and sets the done check. Run it by absolute path. It needs Bun and a folder the operator has trusted. Pass `--model` and `--effort` from the role's line. For `inherit`, pass your own model by name, because its own defaults are `opus medium` for an owner and `sonnet medium` for a verifier.
 
 **Defaults for every `Agent` call.** An agent type that can write, file pointers not inlined context, and an explicit `model` and `effort` per role, background sessions included. A read-only job uses `subagent_type: "Explore"`, its brief says not to edit files, and you check `git status` afterwards.
 

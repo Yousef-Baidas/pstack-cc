@@ -1,0 +1,31 @@
++++ b/src/pantry.test.ts
+@@ -33 +33,29 @@ test("refuses another unit", () => {
+ });
++
++test("refuses to use another unit", () => {
++  const path = fresh();
++  main(["add", "flour", "1", "kg"], path);
++  expect(() => main(["use", "flour", "500", "g"], path)).toThrow("flour is kept in kg");
++});
++
++test("refuses to use an item that is not there", () => {
++  expect(() => main(["use", "salt", "1", "kg"], fresh())).toThrow("no salt in the pantry");
++});
++
++test("refuses an unknown unit", () => {
++  expect(() => main(["add", "rice", "2", "lbs"], fresh())).toThrow("unknown unit: lbs");
++});
++
++test.each(["some", "0", "-1", "Infinity"])("refuses %s as an amount", (amount) => {
++  expect(() => main(["add", "rice", amount, "kg"], fresh())).toThrow(`not an amount: ${amount}`);
++});
++
++test.each([
++  ["no command", []],
++  ["an unknown command", ["eat", "rice", "2", "kg"]],
++  ["a missing argument", ["add", "rice", "2"]],
++  ["an extra argument", ["use", "rice", "2", "kg", "now"]],
++  ["an argument to list", ["list", "rice"]],
++])("shows the usage for %s", (_, args) => {
++  expect(() => main(args, fresh())).toThrow("usage: pantry add|use <name> <amount> <unit>\n       pantry list");
++});

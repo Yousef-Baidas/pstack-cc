@@ -1,0 +1,21 @@
++++ b/src/pantry.test.ts
+@@ -32,2 +32,19 @@ test("refuses another unit", () => {
+   expect(() => main(["add", "flour", "500", "g"], path)).toThrow("flour is kept in kg");
++  expect(() => main(["use", "flour", "500", "g"], path)).toThrow("flour is kept in kg");
++});
++
++test("refuses to use an item that is not there", () => {
++  expect(() => main(["use", "salt", "1", "kg"], fresh())).toThrow("no salt in the pantry");
++});
++
++test("refuses an unknown unit", () => {
++  expect(() => main(["add", "rice", "2", "lb"], fresh())).toThrow("unknown unit: lb");
++});
++
++test.each(["lots", "0", "-1", "Infinity"])("refuses %s as an amount", (amount) => {
++  expect(() => main(["add", "rice", amount, "kg"], fresh())).toThrow(`not an amount: ${amount}`);
++});
++
++test.each([[[]], [["eat", "rice", "2", "kg"]], [["add", "rice", "2"]], [["list", "rice"]]])("shows the usage for %j", (args) => {
++  expect(() => main(args, fresh())).toThrow("usage: pantry add|use <name> <amount> <unit>\n       pantry list");
+ });

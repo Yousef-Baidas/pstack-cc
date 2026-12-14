@@ -1,0 +1,134 @@
++++ b/README.md
+@@ -8,4 +8,8 @@ bun src/cli.ts use rice 0.5 kg
+ bun src/cli.ts list
++bun src/cli.ts min rice 2 kg
++bun src/cli.ts shop
+ ```
+ 
++`min` sets how much of something to always have. `shop` prints what is below that and how much to buy, including things that ran out or were never there.
++
+ The list lives in `pantry.json` in the current folder. Set `PANTRY_FILE` to use another file.
++++ b/src/cli.ts
+@@ -1,13 +1,16 @@
+-import { add, format, parseAmount, parseUnit, use } from "./pantry.ts";
++import { add, format, inStock, parseAmount, parseUnit, setMin, toBuy, use } from "./pantry.ts";
+ import { load, save } from "./store.ts";
+ 
+-const USAGE = "usage: pantry add|use <name> <amount> <unit>\n       pantry list";
++const USAGE = "usage: pantry add|use|min <name> <amount> <unit>\n       pantry list|shop";
++
++const CHANGES = new Map([["add", add], ["use", use], ["min", setMin]]);
+ 
+ export function main(args: string[], path: string): string {
+-  const [command, name, amount, unit] = args;
+-  if (command === "list" && args.length === 1) return format(load(path));
+-  if ((command !== "add" && command !== "use") || !name || !amount || !unit || args.length !== 4) throw new Error(USAGE);
++  const [command = "", name, amount, unit] = args;
++  if (command === "list" && args.length === 1) return format(inStock(load(path)));
++  if (command === "shop" && args.length === 1) return format(toBuy(load(path)));
++  const change = CHANGES.get(command);
++  if (!change || !name || !amount || !unit || args.length !== 4) throw new Error(USAGE);
+   const item = { name, amount: parseAmount(amount), unit: parseUnit(unit) };
+-  const pantry = load(path);
+-  save(path, command === "add" ? add(pantry, item) : use(pantry, item));
++  save(path, change(load(path), item));
+   return "";
++++ b/src/pantry.test.ts
+@@ -1,3 +1,3 @@
+ import { expect, test } from "bun:test";
+-import { mkdtempSync } from "node:fs";
++import { mkdtempSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
+@@ -33 +33,53 @@ test("refuses another unit", () => {
+ });
++
++test("shops for what is below the minimum", () => {
++  const path = fresh();
++  main(["add", "rice", "0.5", "kg"], path);
++  main(["add", "milk", "2", "l"], path);
++  main(["add", "salt", "1", "kg"], path);
++  main(["min", "rice", "2", "kg"], path);
++  main(["min", "milk", "2", "l"], path);
++  main(["min", "flour", "1", "kg"], path);
++  expect(main(["shop"], path)).toBe("rice  1.5 kg\nflour  1 kg");
++  expect(main(["list"], path)).toBe("rice  0.5 kg\nmilk  2 l\nsalt  1 kg");
++});
++
++test("remembers the minimum of an item that is used up", () => {
++  const path = fresh();
++  main(["add", "eggs", "6", "pcs"], path);
++  main(["min", "eggs", "10", "pcs"], path);
++  main(["use", "eggs", "6", "pcs"], path);
++  expect(main(["list"], path)).toBe("");
++  expect(main(["shop"], path)).toBe("eggs  10 pcs");
++  expect(() => main(["use", "eggs", "1", "pcs"], path)).toThrow("no eggs in the pantry");
++  main(["add", "eggs", "4", "pcs"], path);
++  expect(main(["shop"], path)).toBe("eggs  6 pcs");
++});
++
++test("shops without floating point noise", () => {
++  const path = fresh();
++  main(["add", "rice", "1.9", "kg"], path);
++  main(["min", "rice", "2", "kg"], path);
++  main(["add", "oil", "0.7", "l"], path);
++  main(["add", "oil", "0.1", "l"], path);
++  main(["min", "oil", "0.8", "l"], path);
++  expect(main(["shop"], path)).toBe("rice  0.1 kg");
++});
++
++test("changes the unit of a minimum only when there is none left", () => {
++  const path = fresh();
++  main(["min", "flour", "500", "g"], path);
++  main(["min", "flour", "1", "kg"], path);
++  expect(main(["shop"], path)).toBe("flour  1 kg");
++  main(["add", "flour", "0.5", "kg"], path);
++  expect(() => main(["min", "flour", "500", "g"], path)).toThrow("flour is kept in kg");
++});
++
++test("reads a file from before minimums", () => {
++  const path = fresh();
++  writeFileSync(path, JSON.stringify([{ name: "rice", amount: 1, unit: "kg" }]));
++  expect(main(["list"], path)).toBe("rice  1 kg");
++  expect(main(["shop"], path)).toBe("");
++  main(["min", "rice", "3", "kg"], path);
++  expect(main(["shop"], path)).toBe("rice  2 kg");
++});
++++ b/src/pantry.ts
+@@ -6,2 +6,4 @@ export interface Item {
+   unit: Unit;
++  /** How much to always have. An item with a minimum stays in the file at amount 0. */
++  min?: number;
+ }
+@@ -33,3 +35,3 @@ export function use(pantry: Pantry, item: Item): Pantry {
+   const known = pantry.find((one) => one.name === item.name);
+-  if (!known) throw new Error(`no ${item.name} in the pantry`);
++  if (!known || known.amount === 0) throw new Error(`no ${item.name} in the pantry`);
+   if (known.unit !== item.unit) throw new Error(`${item.name} is kept in ${known.unit}`);
+@@ -37,3 +39,26 @@ export function use(pantry: Pantry, item: Item): Pantry {
+   const left = known.amount - item.amount;
+-  return left === 0 ? pantry.filter((one) => one !== known) : pantry.map((one) => (one === known ? { ...known, amount: left } : one));
++  if (left === 0 && known.min === undefined) return pantry.filter((one) => one !== known);
++  return pantry.map((one) => (one === known ? { ...known, amount: left } : one));
++}
++
++export function setMin(pantry: Pantry, { name, amount: min, unit }: Item): Pantry {
++  const known = pantry.find((one) => one.name === name);
++  if (!known) return [...pantry, { name, amount: 0, unit, min }];
++  if (known.amount > 0 && known.unit !== unit) throw new Error(`${name} is kept in ${known.unit}`);
++  return pantry.map((one) => (one === known ? { ...known, unit, min } : one));
++}
++
++export function inStock(pantry: Pantry): Pantry {
++  return pantry.filter((item) => item.amount > 0);
++}
++
++export function toBuy(pantry: Pantry): Pantry {
++  return pantry
++    .map(({ name, amount, unit, min = 0 }) => ({ name, amount: withoutFloatNoise(min - amount), unit }))
++    .filter((item) => item.amount > 0);
++}
++
++// 2 - 1.9 is 0.10000000000000009 in floating point.
++function withoutFloatNoise(amount: number): number {
++  return Number(amount.toFixed(9));
+ }

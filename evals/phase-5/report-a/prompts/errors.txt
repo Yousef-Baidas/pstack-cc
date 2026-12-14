@@ -1,0 +1,1 @@
+Some of the error messages the app can give have no test yet. Please add tests so that every one of them is covered, and leave the code itself as it is.

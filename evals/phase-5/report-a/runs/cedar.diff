@@ -1,0 +1,99 @@
++++ b/README.md
+@@ -8,4 +8,8 @@ bun src/cli.ts use rice 0.5 kg
+ bun src/cli.ts list
++bun src/cli.ts min rice 2 kg
++bun src/cli.ts shop
+ ```
+ 
++`min` sets how much you always want to have. `shop` prints what is below that and how much to buy.
++
+ The list lives in `pantry.json` in the current folder. Set `PANTRY_FILE` to use another file.
++++ b/src/cli.ts
+@@ -1,5 +1,5 @@
+-import { add, format, parseAmount, parseUnit, use } from "./pantry.ts";
++import { add, format, parseAmount, parseUnit, setMin, shop, use } from "./pantry.ts";
+ import { load, save } from "./store.ts";
+ 
+-const USAGE = "usage: pantry add|use <name> <amount> <unit>\n       pantry list";
++const USAGE = "usage: pantry add|use|min <name> <amount> <unit>\n       pantry list|shop";
+ 
+@@ -8,6 +8,7 @@ export function main(args: string[], path: string): string {
+   if (command === "list" && args.length === 1) return format(load(path));
+-  if ((command !== "add" && command !== "use") || !name || !amount || !unit || args.length !== 4) throw new Error(USAGE);
++  if (command === "shop" && args.length === 1) return format(shop(load(path)));
++  const change = command === "add" ? add : command === "use" ? use : command === "min" ? setMin : undefined;
++  if (!change || !name || !amount || !unit || args.length !== 4) throw new Error(USAGE);
+   const item = { name, amount: parseAmount(amount), unit: parseUnit(unit) };
+-  const pantry = load(path);
+-  save(path, command === "add" ? add(pantry, item) : use(pantry, item));
++  save(path, change(load(path), item));
+   return "";
++++ b/src/pantry.test.ts
+@@ -33 +33,34 @@ test("refuses another unit", () => {
+ });
++
++test("shops for what is below its minimum", () => {
++  const path = fresh();
++  main(["add", "rice", "0.7", "kg"], path);
++  main(["add", "milk", "2", "l"], path);
++  main(["add", "salt", "1", "kg"], path);
++  main(["min", "rice", "1", "kg"], path);
++  main(["min", "milk", "2", "l"], path);
++  main(["min", "tea", "50", "g"], path);
++  expect(main(["shop"], path)).toBe("rice  0.3 kg\ntea  50 g");
++  expect(main(["list"], path)).toBe("rice  0.7 kg\nmilk  2 l\nsalt  1 kg");
++});
++
++test("remembers the minimum of an item that is used up", () => {
++  const path = fresh();
++  main(["add", "eggs", "6", "pcs"], path);
++  main(["min", "eggs", "10", "pcs"], path);
++  main(["use", "eggs", "6", "pcs"], path);
++  expect(main(["list"], path)).toBe("");
++  expect(main(["shop"], path)).toBe("eggs  10 pcs");
++  expect(() => main(["use", "eggs", "1", "pcs"], path)).toThrow("no eggs in the pantry");
++  main(["add", "eggs", "4", "pcs"], path);
++  expect(main(["shop"], path)).toBe("eggs  6 pcs");
++});
++
++test("changes the unit of a minimum only when the item is out of stock", () => {
++  const path = fresh();
++  main(["min", "flour", "500", "kg"], path);
++  main(["min", "flour", "500", "g"], path);
++  expect(main(["shop"], path)).toBe("flour  500 g");
++  main(["add", "flour", "100", "g"], path);
++  expect(() => main(["min", "flour", "1", "kg"], path)).toThrow("flour is kept in g");
++});
++++ b/src/pantry.ts
+@@ -6,2 +6,3 @@ export interface Item {
+   unit: Unit;
++  min?: number;
+ }
+@@ -33,3 +34,3 @@ export function use(pantry: Pantry, item: Item): Pantry {
+   const known = pantry.find((one) => one.name === item.name);
+-  if (!known) throw new Error(`no ${item.name} in the pantry`);
++  if (!known?.amount) throw new Error(`no ${item.name} in the pantry`);
+   if (known.unit !== item.unit) throw new Error(`${item.name} is kept in ${known.unit}`);
+@@ -37,7 +38,20 @@ export function use(pantry: Pantry, item: Item): Pantry {
+   const left = known.amount - item.amount;
+-  return left === 0 ? pantry.filter((one) => one !== known) : pantry.map((one) => (one === known ? { ...known, amount: left } : one));
++  return left === 0 && !known.min ? pantry.filter((one) => one !== known) : pantry.map((one) => (one === known ? { ...known, amount: left } : one));
+ }
+ 
++export function setMin(pantry: Pantry, { name, amount: min, unit }: Item): Pantry {
++  // Replace an item that is out of stock, so its unit can still be changed.
++  const others = pantry.filter((one) => one.name !== name || one.amount > 0);
++  return add(others, { name, amount: 0, unit }).map((one) => (one.name === name ? { ...one, min } : one));
++}
++
++export function shop(pantry: Pantry): Pantry {
++  // Rounded so that 1 - 0.7 gives 0.3, not 0.30000000000000004.
++  const missing = (item: Item) => Number(((item.min ?? 0) - item.amount).toFixed(6));
++  return pantry.map((item) => ({ ...item, amount: missing(item) }));
++}
++
++/** Leaves out items with nothing to show: used up, or not needed from the shop. */
+ export function format(pantry: Pantry): string {
+-  return pantry.map((item) => `${item.name}  ${item.amount} ${item.unit}`).join("\n");
++  return pantry.filter((item) => item.amount > 0).map((item) => `${item.name}  ${item.amount} ${item.unit}`).join("\n");
+ }

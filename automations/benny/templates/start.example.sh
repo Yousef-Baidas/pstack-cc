@@ -2,7 +2,7 @@
 # Starts one benny role. Setup copies this to .claude/benny/start and fills in the first block.
 #
 # start triage              background session that wakes every $wake
-# start reproduce
+# start reproduce           refused while reproduce_runs_in is empty
 # start triage --once       one wake, then exit; for a scheduler
 # start reproduce --once
 set -euo pipefail
@@ -13,6 +13,10 @@ artifacts="{{ARTIFACT_DIRECTORY}}"
 wake=5m
 triage_model=(--model opus --effort medium)
 reproduce_model=(--model opus --effort medium)
+# Where the reproduce role runs. It runs code that a Slack report can set off,
+# so it stays off until this script runs in one of these places. The operator
+# fills this in. It is their word: nothing here can check it.
+reproduce_runs_in=""  # off. container, vm or separate-user
 
 usage() { sed -n '4,7s/^# //p' "$0" >&2; exit 2; }
 
@@ -24,6 +28,17 @@ case $role in
   reproduce) flags=("${reproduce_model[@]}" --worktree benny-reproduce) ;;
   *) usage ;;
 esac
+
+# Before anything is made or started.
+if [[ $role == reproduce ]]; then
+  case $reproduce_runs_in in
+    container | vm | separate-user) ;;
+    *)
+      echo "reproduce is off: reproduce_runs_in in $0 is \"$reproduce_runs_in\", not container, vm or separate-user. Read \"before you turn on reproduce\" in $repo/.claude/automations/benny/README.md first." >&2
+      exit 1
+      ;;
+  esac
+fi
 
 cd "$repo"
 mkdir -p "$state"

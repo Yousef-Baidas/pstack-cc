@@ -459,8 +459,9 @@ test("the guard ignores bun's configuration in the folder it runs in and above",
 });
 
 // The start script in a hostile folder, with a claude that lists `sessions` and
-// then runs `body` in place of a wake.
-function starter(sessions: object[] = [], body = "echo started") {
+// then runs `body` in place of a wake. `runsIn` is the operator's
+// reproduce_runs_in; null leaves the template's line as it ships.
+function starter(sessions: object[] = [], body = "echo started", runsIn: string | null = "container") {
   const { root, folder, trace } = hostileFolder();
   const state = join(root, "state");
   const artifacts = join(root, "artifacts");
@@ -473,9 +474,12 @@ function starter(sessions: object[] = [], body = "echo started") {
   mkdirSync(join(folder, ".claude/benny"), { recursive: true });
   writeFileSync(settings, JSON.stringify({ sandbox: { filesystem: { denyWrite: [join(folder, ".git")] } } }));
   const script = join(root, "start");
-  const text = readFileSync(join(import.meta.dir, "../templates/start.example.sh"), "utf8");
+  let text = readFileSync(join(import.meta.dir, "../templates/start.example.sh"), "utf8");
+  expect(text).toContain('\nreproduce_runs_in="" ');
+  if (runsIn !== null) text = text.replace('\nreproduce_runs_in=""', () => `\nreproduce_runs_in="${runsIn}"`);
   writeFileSync(script, text.replaceAll("{{REPO}}", folder).replaceAll("{{STATE_DIRECTORY}}", state).replaceAll("{{ARTIFACT_DIRECTORY}}", artifacts), { mode: 0o755 });
-  const options = { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } };
+  // The caller's environment must not turn the role on.
+  const options = { env: { ...process.env, reproduce_runs_in: "container", PATH: `${bin}:${process.env.PATH}` } };
   const start = (...args: string[]) => {
     const result = Bun.spawnSync([script, ...args], options);
     return { code: result.exitCode, out: result.stdout.toString().trim(), err: result.stderr.toString() };
@@ -526,6 +530,30 @@ test("start says so when ps can't tell when a process began", () => {
   writeFileSync(join(root, "bin/ps"), "#!/bin/sh\necho 'ps: bad -o argument' >&2\nexit 1\n", { mode: 0o755 });
   expect(start("triage", "--once")).toMatchObject({ code: 1, err: expect.stringContaining("needs a ps") });
   expect([...new Bun.Glob("triage.starting.*").scanSync(state)]).toEqual([]);
+});
+
+test("reproduce is off until the operator says where it runs, and triage isn't", () => {
+  for (const runsIn of [null, "", "sandbox", "Container", "container vm", "*"]) {
+    const { root, artifacts, state, start } = starter([], `echo started; touch "$0.called"`, runsIn);
+    const files = () => [...new Bun.Glob("**").scanSync({ cwd: root, dot: true, onlyFiles: false })].sort();
+    const before = files();
+    for (const form of [["reproduce"], ["reproduce", "--once"]]) {
+      const { code, out, err } = start(...form);
+      expect({ code, out }).toEqual({ code: 1, out: "" });
+      expect(err).toContain(`reproduce_runs_in in ${join(root, "start")} is "${runsIn ?? ""}"`);
+      expect(err).toContain('"before you turn on reproduce" in ');
+    }
+    expect(files()).toEqual(before);
+    expect([state, artifacts].some((path) => existsSync(path))).toBe(false);
+    expect(start("triage")).toMatchObject({ code: 0, out: "started" });
+    expect(start("triage", "--once")).toMatchObject({ code: 0, out: "started" });
+  }
+  for (const runsIn of ["container", "vm", "separate-user"]) {
+    const { start } = starter([], "echo started", runsIn);
+    expect(start("reproduce")).toMatchObject({ code: 0, out: "started" });
+    expect(start("reproduce", "--once")).toMatchObject({ code: 0, out: "started" });
+  }
+  expect(readFileSync(join(import.meta.dir, "../README.md"), "utf8")).toContain("\n## before you turn on reproduce\n");
 });
 
 test("start refuses reproduce settings that leave .git writable", () => {

@@ -106,6 +106,10 @@ function line(cwd: string): string {
   return JSON.stringify({ type: "user", cwd }) + "\n";
 }
 
+function command(text: string): string {
+  return JSON.stringify({ type: "assistant", input: { command: text } }) + "\n";
+}
+
 function day(ageDays: number): string {
   const when = new Date(Date.now() - ageDays * 86_400_000);
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -170,10 +174,22 @@ describe("readable input", () => {
     expect(bucket()).toBe("verify-recent-chat");
   });
 
-  it("does not match glint-482-r37 for glint-482", () => {
+  it.each(["-r37", ".old", "_b", "2", "--x"])("does not match glint-482%s for glint-482", (rest) => {
     const worktree = addWorktree("glint-482");
-    writeChat(folderOf(repo), line(worktree + "-r37"), 0);
+    writeChat(folderOf(repo), line(worktree + rest) + command("cd " + worktree + rest + " && make"), 0);
     expect(audit().rows).toMatchObject([{ bucket: "safe", lastChat: "-" }]);
+  });
+
+  it.each([" && make", "; make", "\nmake", "", "'", ")", ". Then", "é"])("finds a path followed by %j", (rest) => {
+    const worktree = addWorktree("glint-482");
+    writeChat(folderOf(repo), line(repo) + command("cd " + worktree + rest), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it("takes every character of a path literally", () => {
+    const worktree = addWorktree("a\\b\"c [d].*+?(e){2}|^$&#~");
+    writeChat(folderOf(repo), line(repo) + command("cd '" + worktree + "' && make"), 0);
+    expect(audit().rows).toMatchObject([{ bucket: "verify-recent-chat", worktree }]);
   });
 
   it("holds uncommitted work and open PRs when a transcript cannot be parsed", () => {
@@ -191,6 +207,43 @@ describe("readable input", () => {
     git(repo, "tag", "topic");
     fakeTool("gh", `echo '[{"number":7,"state":"OPEN","headRefName":"topic"}]'`);
     expect(bucket()).toBe("hold-open-pr");
+  });
+});
+
+describe("chats started in a subfolder", () => {
+  it("finds one below the worktree", () => {
+    const cwd = join(addWorktree("plain"), "packages/app");
+    writeChat(folderOf(cwd), line(cwd), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it("finds one below the main worktree", () => {
+    const worktree = addWorktree("plain");
+    const cwd = join(repo, "packages/app");
+    writeChat(folderOf(cwd), line(cwd) + command("cd " + worktree + " && make"), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it("finds one in a folder shared with another project", () => {
+    const worktree = addWorktree("plain");
+    writeChat(folderOf(worktree + "-web"), line(worktree + "-web"), 30, "a.jsonl");
+    writeChat(folderOf(worktree + "-web"), line(worktree + "/web"), 0, "b.jsonl");
+    writeChat(folderOf(worktree + "-web"), line(worktree + "-web"), 30, "c.jsonl");
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it("skips another project's folder and one without transcripts", () => {
+    const worktree = addWorktree("plain");
+    writeChat(folderOf(worktree + "-web"), line(worktree + "-web") + command("ls " + worktree), 0);
+    mkdirSync(join(folderOf(worktree + "-old"), "memory"), { recursive: true });
+    expect(audit().rows).toMatchObject([{ bucket: "safe", lastChat: "-" }]);
+  });
+
+  it("is unknown when a transcript does not say where it ran", () => {
+    const worktree = addWorktree("plain");
+    writeChat(folderOf(worktree + "-web"), line(worktree + "-web"), 30, "a.jsonl");
+    writeChat(folderOf(worktree + "-web"), "not json\n", 30, "b.jsonl");
+    expect(bucket()).toBe(UNKNOWN);
   });
 });
 

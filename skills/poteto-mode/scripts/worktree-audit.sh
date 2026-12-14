@@ -7,6 +7,9 @@
 # BUCKET is "unknown, check by hand" when an input that decides it could not be
 # read. stderr says which. Needs git 2.36 or newer, jq, rg and gh.
 #
+# LAST_CHAT counts chats started in the main worktree, in the worktree itself, or
+# in a subfolder of either. A chat started anywhere else is not seen.
+#
 # Usage: worktree-audit.sh [-b|--base <ref>] [repo-path]
 #   repo-path defaults to the current repo.
 #   -b sets the ref the MERGED column checks against (e.g. origin/integration).
@@ -101,14 +104,20 @@ done
 [ -d "$projects" ] && [ -r "$projects" ] && [ -x "$projects" ] \
 	|| { warn "cannot read the transcripts folder $(show "$projects")"; chats_searchable=no; }
 
-# Whether a folder's sessions ran in this repo's main worktree or in $2: yes, no,
-# or nothing when no transcript says. Reads up to the first directory recorded.
+# Whether a session in folder $1 started in $2 or below it: yes, no, or nothing
+# when that cannot be told. Every transcript counts, since /w/app/web and
+# /w/app-web share a folder. Reads each up to the first directory it records.
 ran_in() {
-	find -L "$1" -type f -name '*.jsonl' -print0 2>/dev/null | while IFS= read -r -d '' f; do
-		ran=$(jq -rn --arg m "$main_wt" --arg w "$2" 'first(inputs | objects | .cwd | strings)
-			| if . == $m or . == $w or startswith($m + "/") or startswith($w + "/") then "yes" else "no" end' "$f" 2>/dev/null)
-		[ -n "$ran" ] && { echo "$ran"; break; }
-	done
+	local f ran places="" any=no broken=no
+	[ -d "$1" ] && find -L "$1" \( -type f -o -type l \) -name '*.jsonl' -print0 > "$tmp/found" 2>/dev/null || return
+	while IFS= read -r -d '' f; do
+		any=yes
+		ran=$(jq -rn --arg p "$2" 'first(inputs | objects | .cwd | strings)
+			| if . == $p or startswith($p + "/") then "yes" else "no" end' "$f" 2>/dev/null) || broken=yes
+		[ "$ran" = yes ] && { echo yes; return; }
+		places+=$ran
+	done < "$tmp/found"
+	[ "$broken" = no ] && { [ "$any" = no ] || [ -n "$places" ]; } && echo no
 }
 
 # Adds a transcript folder to dirs, once. Fails when part of it cannot be read
@@ -128,8 +137,8 @@ add_folder() {
 	return $ok
 }
 
-# Adds the transcript folders of sessions started in $1. Fails when some of them
-# may have been missed.
+# Adds the transcript folders of sessions started in $1 or below it. Fails when
+# some of them may have been missed.
 add_chats() {
 	local slug dir ok=0
 	# jq replaces bytes that are not UTF-8, and Claude Code may record combining
@@ -139,9 +148,9 @@ add_chats() {
 	# JavaScript counts a character above U+FFFF as two.
 	slug=$(jq -rn --arg p "$1" '$p | explode | map(if . > 65535 then 45, 45
 		elif (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) then . else 45 end) | implode') || return 1
-	if [ ${#slug} -le 200 ]; then add_folder "$projects/$slug"; return; fi
-	# Other projects can share the first 200 characters, so keep a folder only if
-	# its sessions ran in this repo.
+	if [ ${#slug} -le 200 ]; then add_folder "$projects/$slug" || ok=1; fi
+	# A subfolder's slug starts the same way, and so do other projects', so keep a
+	# folder only if a session in it ran here.
 	for dir in "$projects/${slug:0:200}"-*; do
 		[ -e "$dir" ] || [ -L "$dir" ] || continue
 		case "$(ran_in "$dir" "$1")" in
@@ -222,15 +231,16 @@ while IFS= read -r -d '' wt; do
 		if [ -z "$pr" ] || [ "$pr$prs_complete" = "-no" ]; then pr="?"; known=no; fi
 	fi
 
-	# Most recent chat whose transcript operated in this worktree, started either
-	# in the main worktree or in this one. Match path followed by "/" or a quote
-	# so glint-482 does not match glint-482-r37.
+	# Most recent chat whose transcript names this worktree. After the path comes
+	# a character that cannot continue the name, so glint-482 does not match
+	# glint-482-r37 or glint-482.old. "glint-482." at the end of a sentence does.
 	last="-"; last_ts=0; dirs=(${main_dirs[@]+"${main_dirs[@]}"})
 	if [ "$chats_searchable" = yes ]; then add_chats "$wt" || known=no; fi
 	if [ ${#dirs[@]} -gt 0 ]; then
-		# The path as JSON writes it, without the quotes around it.
+		# The path as JSON writes it, without the quotes around it, as a regex.
 		json=$(jq -cn --arg p "$wt" '$p'); json=${json%'"'}; json=${json#'"'}
-		rg -l0F --no-config --no-ignore --hidden -aL -g '*.jsonl' -e "$json/" -e "$json\"" -- "${dirs[@]}" > "$tmp/hits" 2>/dev/null
+		json=$(printf '%s' "$json" | sed 's/[][\.*+?(){}|^$]/\\&/g')
+		rg -l0 --no-config --no-ignore --hidden -aL -g '*.jsonl' -e "${json}[._-]*(?-u:[^A-Za-z0-9._-]|\$)" -- "${dirs[@]}" > "$tmp/hits" 2>/dev/null
 		[ $? -le 1 ] || { warn "rg could not search every transcript"; known=no; }
 		if [ -s "$tmp/hits" ]; then
 			xargs -0 stat "${stat_fmt[@]}" < "$tmp/hits" > "$tmp/times" 2>/dev/null \

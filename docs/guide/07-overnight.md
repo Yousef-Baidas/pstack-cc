@@ -43,7 +43,7 @@ To stop a run on purpose, tell the agent to pause, or that you're about to go of
 
 A `/loop` fires only while its session runs. An ordinary session ends with its terminal, so you'd have to leave the terminal open. A background session doesn't need one.
 
-This port's full background `/loop` run hasn't been tested live yet, so watch a short one before you trust it with a night. Use Claude Code 2.1.281 or later, the first version where `claude --bg` checks that you trust the folder. Before 2.1.330, a loop lasts 7 days instead of 30.
+This port's full background `/loop` run hasn't been tested live yet, so watch a short one before you trust it with a night. Use Claude Code 2.1.281 or later, the first version where `claude --bg` checks that you trust the folder. A queue of PRs needs 2.1.332 or later, the first version that runs every hook `pstack-run` sets. Before 2.1.330, a loop lasts 7 days instead of 30.
 
 1. **Trust the folder.** Open `claude` in the repository once and accept the trust dialog. Claude Code won't start a background session in a folder you haven't trusted.
 2. **Pick a permission mode.** Nobody is there to answer a prompt, so one prompt can hold the run until morning. Start in a mode that fits the work, such as auto mode (`claude --permission-mode auto`). Never pick one that bypasses permissions. For a queue of PRs, name the mode the PR owners get too, because each owner is a session of its own.
@@ -91,7 +91,7 @@ Start with the sessions. This lists them all, with the ones that need you at the
 claude agents
 ```
 
-If the run started PR owners, ask the root for `pstack-run status`, or run `scripts/pstack-run status` from the plugin's folder while you're in the repository. `claude plugin list --json` prints that folder as `installPath`. You get each owner and verifier with its branch, its state, and its worktree. Their logs and decision trails are in `.audit/` in the repository's main checkout. What `pstack-run` needs to continue a session is in `~/.local/state/pstack-cc/` (or under `$XDG_STATE_HOME`). Keep that folder while a run is going, because a session without its file there can't be continued. Nothing cleans it up for you.
+If the run started PR owners, ask the root for `pstack-run status`, or run `scripts/pstack-run status` from the plugin's folder while you're in the repository. `claude plugin list --json` prints that folder as `installPath`. You get each owner and verifier with its branch, its state, and its worktree. Their logs and decision trails are in `.audit/` in the repository's main checkout. What `pstack-run` needs to continue a session is in `~/.local/state/pstack-cc/` (or under `$XDG_STATE_HOME`). Keep that folder while a run is going, because a session without its file there can't be continued. Nothing cleans it up for you. Those files hold each session's permission mode, so the owners and verifiers are refused edits there and commands that name the folder. That catches a plain command, not one written to hide the path. `pstack-run --help` says what gets past it.
 
 [`/pstack-cc:show-me-your-work`](../../skills/show-me-your-work/SKILL.md) is what makes the run reviewable. Each row records the time, phase, decision, reason, an evidence pointer, and the result, in a TSV at `decisions.tsv` (or `.audit/<task-slug>.tsv` when several runs share a directory). It stays local by default. Commit it when the work is ambitious enough that a reviewer needs the trail to trust the result.
 

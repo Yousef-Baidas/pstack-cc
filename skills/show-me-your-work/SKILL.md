@@ -54,7 +54,7 @@ Commit it only when the work is ambitious enough that a reviewer needs the trail
 
 ## Audit the log against the transcript
 
-At the end of the run, before handing back, check the log told the truth. Read this run's transcript at `~/.claude/projects/<slug>/<session>.jsonl`, where `<slug>` is the absolute workspace path with every `/` and `.` turned into `-` (`/home/me/my.app` is `-home-me-my-app`). Subagent transcripts are in `<session>/subagents/`. Don't glob across `~/.claude/projects/*/`. That reads unrelated private chats. Walk this run's rows against what actually happened. Each stretch of them begins at one of this run's `start` rows, or at the first row if this run created the log, and ends at the next `start` row of another run:
+At the end of the run, before handing back, check the log told the truth. Read this run's transcript at `~/.claude/projects/<slug>/<session>.jsonl`, where `<slug>` is the absolute workspace path with every character that is not a letter or digit turned into `-` (`/home/me/my_app.v2` is `-home-me-my-app-v2`). Subagent transcripts are in `<session>/subagents/`. Don't glob across `~/.claude/projects/*/`. That reads unrelated private chats. Walk this run's rows against what actually happened. Each stretch of them begins at one of this run's `start` rows, or at the first row if this run created the log, and ends at the next `start` row of another run:
 
 - Check that every row maps to a real decision or action.
 - Check that each row's evidence resolves and shows what the row claims.

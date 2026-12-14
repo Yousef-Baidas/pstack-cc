@@ -26,9 +26,9 @@ Update mode changes the rest of the flow:
 
 ### 1. Mine their history
 
-Locate the active workspace's transcripts before fanning out. They are `~/.claude/projects/<slug>/<session>.jsonl`, where `<slug>` is the absolute workspace path with every `/` and `.` turned into `-` (`/home/me/my.app` is `-home-me-my-app`). Use only that folder. Don't glob across `~/.claude/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects.
+Locate the active workspace's transcripts before fanning out. They are `~/.claude/projects/<slug>/<session>.jsonl`, where `<slug>` is the absolute workspace path with every character that is not a letter or digit turned into `-` (`/home/me/my_app.v2` is `-home-me-my-app-v2`). Use only that folder. Don't glob across `~/.claude/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects.
 
-Survey recent agent conversations within that scope for recurring patterns. Run multiple parallel subagents across slices of history (e.g. last 2-4 weeks, split into 3 slices so each has enough material). Take each subagent's `model` and `effort` from the `judgment and prose` line in `~/.claude/rules/pstack-models.md` (default `opus medium`; for `inherit`, omit both). Pick each subagent's reasoning level for the job, per the Subagents section of the [**poteto-mode**](../poteto-mode/SKILL.md) skill. Each slice mining subagent reads transcripts from the workspace-scoped path the parent provides, looks for the signals below, and returns a short structured list of patterns it saw with evidence pointers. Default signals worth hunting:
+Survey recent agent conversations within that scope for recurring patterns. Run multiple parallel subagents across slices of history (e.g. last 2-4 weeks, split into 3 slices so each has enough material). Use `subagent_type: "Explore"` and the `model` and `effort` of the `readers` line in `~/.claude/rules/pstack-models.md` (default `sonnet low`; for `inherit`, omit both). Say in each brief not to edit files, and check `git status` when they return. Pick each subagent's reasoning level for the job, per the Subagents section of the [**poteto-mode**](../poteto-mode/SKILL.md) skill. Each slice mining subagent reads transcripts from the workspace-scoped path the parent provides, looks for the signals below, and returns a short structured list of patterns it saw with evidence pointers. Default signals worth hunting:
 
 - Response preferences (length, tone, format, "dumb it down" corrections)
 - Delegation habits (subagents, models, specialized workflows, parallelism)
@@ -66,7 +66,7 @@ The [**poteto-mode**](../poteto-mode/SKILL.md) skill shows the shape. Read it fo
 
 Use the **create-skill** skill to author the skill. Placement:
 
-- Path: default to `.claude/skills/<handle>-mode/SKILL.md` in the project (or `~/.claude/skills/<handle>-mode/` if the user prefers a personal skill). Keep an existing mode skill where it is when it already sits directly under a `skills/` folder. Move one out of a category directory, because Claude Code loads only `skills/<name>/SKILL.md`.
+- Path: default to `.claude/skills/<handle>-mode/SKILL.md` in the project (or `~/.claude/skills/<handle>-mode/` if the user prefers a personal skill). Keep an existing mode skill where it is. If it sits inside a category directory, tell the user that Claude Code does not load it there, and ask before moving it. Never move it unasked.
 - Handle: the user's first name or chosen identifier.
 - Frontmatter `description`: trigger on their name + `/<handle>-mode` + "work in their style", not on generic keywords like "write code" or "review PR".
 - Frontmatter formatting: follow `create-skill`'s YAML rules. Keep `description` as one YAML scalar. Quote it or use `description: >-` with indented continuation lines when punctuation or wrapping requires it.

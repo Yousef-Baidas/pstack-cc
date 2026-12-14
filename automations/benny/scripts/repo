@@ -16,13 +16,14 @@
 #   issue <number>          read one issue of this repository
 #   fetch-pr <number>       fetch a pull request that may run here, print its commit
 #   open-pr <root timestamp> <title>
+#                           or only push, when the branch has an open one
 #
 # benny's branch is <prefix><root timestamp with its dot as a dash>. commit makes
 # it on the first commit, open-pr pushes it and takes the text from
 # <artifact dir>/<root timestamp>/pull-request.md.
 set -euo pipefail
 
-usage() { sed -n '9,18s/^# //p' "$0" >&2; exit 2; }
+usage() { sed -n '9,19s/^# //p' "$0" >&2; exit 2; }
 bad() { echo "repo: $1" >&2; exit 2; }
 number() { [[ $# -eq 1 && $1 =~ ^[1-9][0-9]*$ ]] || usage; }
 report() { [[ $1 =~ ^[0-9]+\.[0-9]+$ ]] || usage; branch=$prefix${1/./-}; }
@@ -163,6 +164,8 @@ case $command in
     message=$2
     shift 2
     enter_tree
+    [[ -n $(git config user.name) && -n $(git config user.email) ]] ||
+      bad "git has no user.name and user.email for this account; set both with git config"
     on=$(git symbolic-ref --quiet HEAD) || on=
     if [[ $on != "refs/heads/$branch" ]]; then
       if git show-ref --quiet --verify "refs/heads/$branch"; then bad "$branch exists; switch to it first"; fi
@@ -251,6 +254,12 @@ case $command in
     [[ $(git rev-parse "$base^{tree}") != "$(git rev-parse "$commit^{tree}")" ]] || bad "$branch changes nothing"
     git diff-tree -r -z --name-only --no-renames "$base" "$commit" | refuse_config
     git push --no-follow-tags --no-recurse-submodules "$url" "$commit:refs/heads/$branch"
+    open=$(github pr list --state open --head "$branch" --json url,isCrossRepository \
+      --jq 'map(select(.isCrossRepository | not))[0].url // empty')
+    if [[ -n $open ]]; then
+      echo "pushed to the pull request that is already open: $open"
+      exit 0
+    fi
     github pr create --draft --base "$default" --head "$branch" --title "$2" --body-file "$body"
     ;;
   *) usage ;;

@@ -329,7 +329,7 @@ Only after before-and-after proof:
 - Run the repository's required checks.
 - Create small ordered commits with `repo ... commit` when the repository workflow allows it.
 - Look for an open pull request from this branch with `repo ... prs head:<branch>`. If there is one, use it.
-- Write the pull request text to `pull-request.md` in the report's artifact folder, then run `repo ... open-pr`, which pushes the branch and opens the draft. Note `pr=<url>`. Never merge or deploy from this workflow.
+- Write the pull request text to `pull-request.md` in the report's artifact folder, then run `repo ... open-pr`, which pushes the branch and opens the draft. When the branch has an open pull request, it only pushes and prints that one. Note `pr=<url>`. Never merge or deploy from this workflow.
 - Link the configured tracker issue using the tracker's supported pull request syntax.
 - Use the configured public URL form, normally `https://github.com/{owner}/{repo}/pull/{number}`.
 - Include the repro steps, root cause, test result, before and after evidence, and blast-radius checks.

@@ -28,6 +28,18 @@ esac
 cd "$repo"
 mkdir -p "$state"
 name=benny-$role
+settings=$repo/.claude/benny/$role.settings.json
+
+# scripts/repo trusts what is in .git, so test runs must not write there. An
+# install from before that rule has settings without it.
+if [[ $role == reproduce ]] && ! SETTINGS=$settings GIT=$repo/.git bun --cwd=/ --no-env-file --config=/dev/null -e '
+  const { SETTINGS, GIT } = process.env;
+  const settings = await Bun.file(SETTINGS).json().catch(() => null);
+  process.exit(settings?.sandbox?.filesystem?.denyWrite?.includes(GIT) ? 0 : 1);
+'; then
+  echo "$settings needs \"$repo/.git\" in sandbox.filesystem.denyWrite; compare it with templates/reproduce.settings.example.json" >&2
+  exit 1
+fi
 
 # One session per role: a second one would share its worktree. A scheduler's
 # wake just skips; anyone else is told it failed.
@@ -58,7 +70,8 @@ started=''
 took=$((${last:-0} + 1))
 if alive "$pid" "$started" || ! ln "$mine" "$state/$role.lock.$took" 2>/dev/null || [[ $(newest) != "$took" ]]; then
   rm -f "$mine"
-  already "another start has the lock"
+  read -r pid started <"$state/$role.lock.$(newest)" || true
+  already "process ${pid:-unknown}"
 fi
 rm -f "$mine"
 for ((old = took - 1; old > 0; old--)); do
@@ -73,7 +86,7 @@ running=$(claude agents --json --all | NAME=$name REPO=$(pwd -P) bun --cwd=/ --n
   const mine = sessions.filter((s) => s.pid && s.name === NAME && (s.cwd + "/").startsWith(REPO + "/"));
   console.log(mine.map((s) => s.id ?? s.sessionId).join(" "));
 ')
-[[ -z $running ]] || already "$running"
+[[ -z $running ]] || already "session $running"
 
 # The sandbox can only open a folder that exists. In a shared place such as
 # /tmp, someone else may have made it first.
@@ -90,7 +103,7 @@ fi
 flags+=(
   --name "$name"
   --setting-sources project
-  --settings "$repo/.claude/benny/$role.settings.json"
+  --settings "$settings"
   --permission-mode dontAsk
 )
 prompt="Read $repo/.claude/automations/benny/templates/$role-automation-prompt.md and follow it for one wake. The configuration is $repo/.claude/benny/configuration.yaml."

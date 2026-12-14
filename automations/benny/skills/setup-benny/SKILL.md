@@ -25,7 +25,7 @@ Merge the entire source pack into the destination, except `scripts/scripts.test.
 1. Create the destination when it is absent.
 2. Copy every source file to the same relative path, with its executable bit.
 3. Preserve destination-only files. Never delete unrelated files during install or refresh.
-4. Keep user-owned configuration, feature maps, and routing maps outside the destination. Never overwrite them.
+4. Keep user-owned configuration, feature maps, and routing maps outside the destination. Never overwrite them. On an update, compare `start` and both settings files in `.claude/benny/` with the new templates, show the user what is missing, and add it only with their agreement.
 5. When an existing source-managed file differs, inspect the diff and merge without discarding local edits. If ownership is ambiguous, stop and ask before replacing it.
 6. Verify that the destination contains `FOR_AGENTS.md`, this setup file, both operational files, their references, `references/wakes.md`, the agents, the scripts, and the templates.
 
@@ -123,7 +123,7 @@ The reproduce role only reads issues, and its sandbox gives commands no network 
 - **An MCP server:** it runs outside the sandbox. Allow only its read tool.
 - **Another command-line tool:** allow its exact read subcommand and add the same pattern to `sandbox.excludedCommands`. First check that no flag of that subcommand writes, runs a program, or picks another project. If one does, use an MCP server instead.
 
-The reproduce role also needs `gh` signed in with permission to open a pull request, and the configured control skill.
+The reproduce role also needs `gh` signed in with permission to open a pull request, `user.name` and `user.email` in the account's or the repository's git config, and the configured control skill.
 
 ## 5. Prepare the routing map
 

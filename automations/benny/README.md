@@ -19,7 +19,7 @@ an idle wake still costs a model call every five minutes. raise `wake` in `.clau
 
 ## what you need
 
-- claude code 2.1.341 or later, `git`, `gh` signed in, [bun](https://bun.sh), and a `ps` that knows `-o lstart` (procps on linux; busybox's doesn't)
+- claude code 2.1.341 or later, `git` with a `user.name` and `user.email` in its config, `gh` signed in, [bun](https://bun.sh), and a `ps` that knows `-o lstart` (procps on linux; busybox's doesn't)
 - a slack mcp server that can read channel history, read a thread and reply in a thread
 - an issue tracker claude code can reach, through its own mcp server or a command-line tool such as `gh`
 - for the second role, a control skill that can drive your app. [`control-adapter.md`](./skills/reproduce-and-fix-issues/references/control-adapter.md) says what it must do
@@ -39,10 +39,11 @@ an idle wake still costs a model call every five minutes. raise `wake` in `.clau
 - **check:** `claude agents` lists `benny-triage` and `benny-reproduce`. `claude logs <id>` shows what the last wakes did.
 - **stop:** `claude stop <id>`, or remove the scheduler entry.
 - **after a reboot, or every 30 days:** a `/loop` ends at both. run `.claude/benny/start triage` and `.claude/benny/start reproduce` again. reports posted in between are picked up, up to `budgets.lookback_hours` back.
-- **after a pstack-cc update:** check that `pstack.root` still exists, in `configuration.yaml` and both settings files.
+- **after a pstack-cc update:** check that `pstack.root` still exists, in `configuration.yaml` and both settings files. run setup again to update the copied pack. setup never overwrites `.claude/benny/`, so compare `start` and both settings files there with the new [`templates`](./templates/) and copy over what changed. then start both roles again.
+- **leftovers:** what an interrupted run left in the worktree is moved to `.git/benny/left/` in the main checkout. nothing ever cleans that folder up. delete what you don't need.
 - **twice on the same report:** can't happen through a restart or overlap. [`wakes.md`](./references/wakes.md) explains the claims. finished reports are remembered in `state.directory`; you may delete entries older than the lookback.
 
-when a scheduler starts `--once` while that role is still running, `start` skips the wake and exits 0. without `--once` it exits 1 and names the running session. give the scheduler a `PATH` with `claude`, `bun`, `git` and `gh` on it.
+when a scheduler starts `--once` while that role is still running, `start` skips the wake and exits 0. without `--once` it exits 1. both print what is running: the session id, or the process id during a `--once` wake. give the scheduler a `PATH` with `claude`, `bun`, `git` and `gh` on it.
 
 ## before you turn on reproduce
 
@@ -62,4 +63,5 @@ protect your default branch on github, with required reviews and no bypass for t
 - a hook, [`slack-guard`](./scripts/slack-guard), refuses every post except a reply in a source-channel thread or a post in the operations channel, and any post that would notify a whole channel or group.
 - benny's commits are unsigned, and it refuses files that need a git filter. git lfs files stay pointers in its worktree.
 - benny opens draft pull requests only. it never merges, deploys or messages anyone anywhere else. the reproduce role reaches git's remote and github only through [`repo`](./scripts/repo), which can read, fetch, and open a draft from benny's own branch; `git push` and `gh` are refused.
+- not tested yet: real slack and github, a full run from repro to fix, the background `/loop` form, and macos. the sandbox rules were tested only by their author.
 - with slack's own server benny posts as the account that signed in. use a separate slack account for benny if its replies should not look like yours.

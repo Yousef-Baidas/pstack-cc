@@ -218,6 +218,30 @@ test("open-pr pushes only benny's branch and takes no file from elsewhere", () =
   expect(readFileSync(join(root, "gh.log"), "utf8")).toContain(`pr create --repo ${root}/remote.git --draft --base main`);
 });
 
+test("open-pr pushes a later commit to the pull request that is already open", () => {
+  const { root, tree, sh, repo } = checkout();
+  writeFileSync(join(tree, "a"), "first");
+  repo(["commit", TS, "Fix it", "a"]);
+  expect(repo(["open-pr", TS, "Fix it"]).code).toBe(0);
+  writeFileSync(join(tree, "a"), "second");
+  repo(["commit", TS, "Fix it better", "a"]);
+  writeFileSync(join(root, "gh.txt"), "https://github.com/o/r/pull/7\n");
+  const result = repo(["open-pr", TS, "Fix it"]);
+  expect(result).toMatchObject({ code: 0, out: "pushed to the pull request that is already open: https://github.com/o/r/pull/7" });
+  expect(sh(`git --git-dir=../remote.git show ${BRANCH}:a`)).toBe("second");
+  expect(readFileSync(join(root, "gh.log"), "utf8").match(/pr create/g)).toHaveLength(1);
+});
+
+test("commit says so when git has no name or email", () => {
+  const { root, tree, sh, repo } = checkout();
+  writeFileSync(join(tree, "a"), "2");
+  const bare = { HOME: root, XDG_CONFIG_HOME: root, EMAIL: "" };
+  expect(repo(["commit", TS, "Fix it", "a"], bare).code).toBe(0);
+  sh("git config --unset user.email");
+  writeFileSync(join(tree, "a"), "3");
+  expect(repo(["commit", TS, "Fix it", "a"], bare)).toMatchObject({ code: 2, err: expect.stringContaining("user.name and user.email") });
+});
+
 test("open-pr refuses a branch that changes configuration", () => {
   for (const name of [
     ".mcp.json", ".github/workflows/a.yml", ".claude/settings.json", "pkg/.npmrc", "bunfig.toml",
@@ -445,6 +469,9 @@ function starter(sessions: object[] = [], body = "echo started") {
   const list = (next: (folder: string) => object[]) => writeFileSync(join(root, "sessions"), JSON.stringify(next(realpathSync(folder))));
   list(() => sessions);
   writeFileSync(join(bin, "claude"), `#!/bin/sh\n[ "$1" = agents ] && exec cat '${root}/sessions'\n${body}\n`, { mode: 0o755 });
+  const settings = join(folder, ".claude/benny/reproduce.settings.json");
+  mkdirSync(join(folder, ".claude/benny"), { recursive: true });
+  writeFileSync(settings, JSON.stringify({ sandbox: { filesystem: { denyWrite: [join(folder, ".git")] } } }));
   const script = join(root, "start");
   const text = readFileSync(join(import.meta.dir, "../templates/start.example.sh"), "utf8");
   writeFileSync(script, text.replaceAll("{{REPO}}", folder).replaceAll("{{STATE_DIRECTORY}}", state).replaceAll("{{ARTIFACT_DIRECTORY}}", artifacts), { mode: 0o755 });
@@ -454,7 +481,7 @@ function starter(sessions: object[] = [], body = "echo started") {
     return { code: result.exitCode, out: result.stdout.toString().trim(), err: result.stderr.toString() };
   };
   const spawn = (...args: string[]) => Bun.spawn([script, ...args], { ...options, stdout: "pipe", stderr: "ignore" });
-  return { root, trace, state, artifacts, list, start, spawn };
+  return { root, trace, state, artifacts, settings, list, start, spawn };
 }
 
 test("start skips an overlapping --once wake, fails an overlapping loop, and ignores the folder's bun files", () => {
@@ -462,7 +489,7 @@ test("start skips an overlapping --once wake, fails an overlapping loop, and ign
   const running = { name: "benny-reproduce", pid: 1, id: "abc" };
   list((folder) => [{ ...running, cwd: join(folder, ".claude/worktrees/benny-reproduce") }]);
   expect(start("reproduce", "--once")).toMatchObject({ code: 0, out: "" });
-  expect(start("reproduce")).toMatchObject({ code: 1, out: "" });
+  expect(start("reproduce")).toMatchObject({ code: 1, out: "", err: "benny-reproduce is already running: session abc\n" });
   expect(start("triage", "--once")).toMatchObject({ code: 0, out: "started" });
   list(() => [{ ...running, cwd: "/elsewhere" }]);
   expect(start("reproduce")).toMatchObject({ code: 0, out: "started" });
@@ -481,6 +508,7 @@ test("of many starts at the same instant one runs, and a dead one blocks nobody"
   }
   const killed = spawn("triage", "--once");
   await new Response(killed.stdout).body!.getReader().read();
+  expect(start("triage").err).toBe(`benny-triage is already running: process ${killed.pid}\n`);
   killed.kill("SIGKILL");
   await killed.exited;
   expect(start("triage", "--once").out).toBe("started");
@@ -498,6 +526,15 @@ test("start says so when ps can't tell when a process began", () => {
   writeFileSync(join(root, "bin/ps"), "#!/bin/sh\necho 'ps: bad -o argument' >&2\nexit 1\n", { mode: 0o755 });
   expect(start("triage", "--once")).toMatchObject({ code: 1, err: expect.stringContaining("needs a ps") });
   expect([...new Bun.Glob("triage.starting.*").scanSync(state)]).toEqual([]);
+});
+
+test("start refuses reproduce settings that leave .git writable", () => {
+  const { settings, start } = starter();
+  for (const text of ['{"sandbox":{"filesystem":{"allowWrite":[]}}}', '{"sandbox":{"filesystem":{"denyWrite":["/elsewhere/.git"]}}}', "not json"]) {
+    writeFileSync(settings, text);
+    expect(start("reproduce", "--once")).toMatchObject({ code: 1, out: "", err: expect.stringContaining("sandbox.filesystem.denyWrite") });
+  }
+  expect(start("triage", "--once").out).toBe("started");
 });
 
 test("start makes a private artifact folder and refuses one it doesn't own", () => {

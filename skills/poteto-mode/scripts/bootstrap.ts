@@ -89,7 +89,8 @@ export function ensureDependenciesInstalled(): void {
       ...process.argv.slice(1),
     ],
     {
-      cwd: scriptsDirectory,
+      // Its tsconfig.json stops Bun from using one above the plugin.
+      cwd: join(scriptsDirectory, "watch-pr"),
       env: process.env,
       stdin: "inherit",
       stdout: "inherit",

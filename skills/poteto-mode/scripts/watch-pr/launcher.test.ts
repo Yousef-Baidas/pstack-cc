@@ -176,14 +176,21 @@ describe("the watch-pr launcher", () => {
     expect(existsSync(join(project, "node_modules"))).toBe(false);
   });
 
-  it("is not changed by a tsconfig.json above the plugin", () => {
-    for (const name of ["tsconfig.json", "jsconfig.json"]) {
-      writeFileSync(join(root, "plugin", name), REMAP("./evil.ts"));
+  it.each(["tsconfig.json", "jsconfig.json"])(
+    "is not changed by a %s above the plugin, on the first run or later",
+    (name) => {
+      copy = join(project, "vendor/scripts");
+      copyScripts(copy);
+      writeFileSync(join(project, name), REMAP("./evil.ts"));
+      plant(project);
+      for (const _run of ["first", "later"]) {
+        const help = launch(["--help"]);
+        expect(pwned()).toBe(false);
+        expect(help.code).toBe(0);
+        expect(help.out).toStartWith("Usage: watch-pr");
+      }
     }
-    plant(join(root, "plugin"));
-    expect(launch(["--help"]).out).toStartWith("Usage: watch-pr");
-    expect(pwned()).toBe(false);
-  });
+  );
 
   it("runs git and gh in the caller's folder, under the name the caller used", () => {
     const link = join(root, "link");

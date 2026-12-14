@@ -7,6 +7,7 @@
     "allow": [
       "Read(/{{REPO}}/.claude/**)",
       "Read(/{{PSTACK_ROOT}}/**)",
+      "Read(/{{REPO}}/.git/benny/left/**)",
       "Bash({{REPO}}/.claude/automations/benny/scripts/report-state {{STATE_DIRECTORY}} *)",
       "{{SLACK_READ_TOOL}}",
       "{{SLACK_POST_TOOL}}",
@@ -16,9 +17,6 @@
       "Edit(/{{REPO}}/.claude/worktrees/benny-reproduce/**)",
       "Bash({{CONTROL_COMMAND}} *)",
       "Bash({{TEST_COMMAND}} *)",
-      "Bash(git add *)",
-      "Bash(git commit *)",
-      "Bash(git switch -c benny/*)",
       "Bash({{REPO}}/.claude/automations/benny/scripts/repo {{REMOTE_URL}} benny/ {{DEFAULT_BRANCH}} {{ARTIFACT_DIRECTORY}} *)"
     ],
     "deny": [
@@ -44,6 +42,9 @@
     "filesystem": {
       "allowWrite": [
         "{{ARTIFACT_DIRECTORY}}"
+      ],
+      "denyWrite": [
+        "{{REPO}}/.git"
       ]
     },
     "network": {

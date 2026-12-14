@@ -1,25 +1,31 @@
 #!/usr/bin/env bash
-# The reproduce role's only way to the git remote, to GitHub, and to another
-# commit in its worktree. It runs outside the sandbox, so it takes nothing on
-# trust that a test run can write.
+# The reproduce role's only way to the git remote, to GitHub, to another commit
+# in its worktree, and to a commit of its own. It runs outside the sandbox.
+#
+# The role's settings keep sandboxed commands from writing to the checkout's
+# .git, so what git keeps there can be trusted. The files in the worktree can't:
+# nothing here runs a program, or enters a repository, that the worktree names.
 #
 # repo <remote url> <branch prefix> <default branch> <artifact dir> <command>
 #   status                  changed files in the worktree
 #   fetch                   update origin's branches
 #   switch <target>         check out a commit, origin/<default branch>, or benny's own branch
-#   prs <text>              search pull requests
+#   commit <root timestamp> <message> <file>...
+#   prs <words>             search pull requests, or prs head:<branch>
 #   pr <number>             read one, and diff <number> its changes
 #   issue <number>          read one issue of this repository
 #   fetch-pr <number>       fetch a pull request that may run here, print its commit
 #   open-pr <root timestamp> <title>
 #
-# open-pr pushes <prefix><root timestamp with its dot as a dash> and takes the
-# text from <artifact dir>/<root timestamp>/pull-request.md.
+# benny's branch is <prefix><root timestamp with its dot as a dash>. commit makes
+# it on the first commit, open-pr pushes it and takes the text from
+# <artifact dir>/<root timestamp>/pull-request.md.
 set -euo pipefail
 
-usage() { sed -n '6,15s/^# //p' "$0" >&2; exit 2; }
+usage() { sed -n '9,18s/^# //p' "$0" >&2; exit 2; }
 bad() { echo "repo: $1" >&2; exit 2; }
 number() { [[ $# -eq 1 && $1 =~ ^[1-9][0-9]*$ ]] || usage; }
+report() { [[ $1 =~ ^[0-9]+\.[0-9]+$ ]] || usage; branch=$prefix${1/./-}; }
 
 [[ $# -ge 5 ]] || usage
 url=$1 prefix=$2 default=$3 artifacts=$4 command=$5
@@ -29,54 +35,176 @@ shift 5
 here=$(dirname "$(readlink -f "$0")")
 common=$(cd "$here/../../../.." && pwd -P)/.git
 tree=${common%/.git}/.claude/worktrees/benny-reproduce
-admin=$common/worktrees/benny-reproduce
+tracking=refs/remotes/origin/$default
 [[ -d $common ]] || bad "$common is not a repository; run benny from the main checkout"
 
-# Names the repository outright. Git would otherwise follow a .git file or a
-# commondir that a test run rewrote, and read its config and hooks from there.
-# The remote is an address, so origin's pushurl and uploadpack don't apply.
+# Hooks, filters and helpers may be configured with a path relative to the
+# current folder, which must not be the worktree's.
+cd /
 for name in "${!GIT_@}" GH_REPO GH_HOST; do unset "$name"; done
-export GIT_DIR=$common GIT_COMMON_DIR=$common
-git=(git -c core.hooksPath=/dev/null -c core.fsmonitor=false)
-tracking=refs/remotes/origin/$default
+export GIT_DIR=$common
+git() { command git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c submodule.recurse=false "$@"; }
 
-fetch() { "${git[@]}" fetch --quiet --no-tags --no-write-fetch-head --no-recurse-submodules "$url" "$@"; }
-github() { (cd / && unset GIT_DIR GIT_COMMON_DIR && gh "$1" "$2" --repo "$url" "${@:3}"); }
-in_tree() {
-  [[ -d $admin ]] || bad "no worktree at $tree"
-  # The sandbox leaves this file empty; git reads settings from a full one.
-  [[ ! -s $admin/config.worktree ]] || bad "$admin/config.worktree has settings; a person has to look at them"
-  (cd "$tree" && GIT_DIR=$admin GIT_WORK_TREE=$tree "${git[@]}" "$@")
+fetch() { git fetch --quiet --no-tags --no-write-fetch-head --no-recurse-submodules "$@"; }
+github() { (unset GIT_DIR && gh "$1" "$2" --repo "$url" "${@:3}"); }
+
+# Git runs filters in the worktree, so it gets none.
+enter_tree() {
+  export GIT_DIR=$common/worktrees/benny-reproduce GIT_WORK_TREE=$tree
+  cd "$tree" 2>/dev/null && [[ -d $GIT_DIR ]] || bad "no worktree at $tree"
+  local key count=0
+  while IFS= read -r -d '' key; do
+    export "GIT_CONFIG_KEY_$count=$key" "GIT_CONFIG_VALUE_$count="
+    count=$((count + 1))
+  done < <(git config -z --name-only --get-regexp '^filter\..*\.(clean|smudge|process|required)$')
+  export GIT_CONFIG_COUNT=$count
+}
+
+# Reads names that end in NUL. Stops at files that configure git, CI, editors,
+# package managers or agents.
+config='(^|/)(\.(claude|github|gitlab|gitea|forgejo|circleci|buildkite|semaphore|teamcity|woodpecker|azure-pipelines|azuredevops|vscode|idea|husky|devcontainer|cargo|yarn|mvn)/'
+config+='|\.(mcp\.json|git[a-z-]+(\.ya?ml)?|(travis|drone|woodpecker|cirrus|appveyor)\.ya?ml|npmrc|yarnrc(\.yml)?|envrc|env|ripgreprc|bash[a-z_]*|z[a-z]+rc|zprofile|zshenv|profile|pre-commit-config\.yaml)$'
+config+='|(jenkinsfile(\.[^/]*)?|(azure|bitbucket)-pipelines[^/]*\.ya?ml|appveyor\.ya?ml|cloudbuild\.(ya?ml|json)|buildspec\.ya?ml|codemagic\.yaml|bunfig\.toml|\.?lefthook\.ya?ml)$)'
+refuse_config() {
+  local LC_ALL=C name
+  shopt -s nocasematch
+  while IFS= read -r -d '' name; do
+    [[ ! $name =~ $config ]] || bad "benny may not change configuration: $(printf %q "$name")"
+  done
+}
+
+# Moves something out of the worktree to $left, where no test run can reach it.
+# When a folder on the way is now a link or a file, that is what moves.
+stow() {
+  local path=${1%/} rest=${1%/} part=''
+  while [[ $rest == */* ]]; do
+    part+=${rest%%/*} rest=${rest#*/}
+    [[ -d $part && ! -L $part ]] || { path=$part; break; }
+    part+=/
+  done
+  [[ -e $path || -L $path ]] || return 0
+  [[ $path != */* ]] || mkdir -p "$left/${path%/*}"
+  local to=$left/$path
+  while [[ -e $to || -L $to ]]; do to+=.2; done
+  mv -- "$path" "$to" || bad "can't move $path out of the way"
+  echo "$path"
+}
+each() { local path; while IFS= read -r -d '' path; do "$@" "$path"; done; }
+
+# A .gitignore that nobody committed could hide itself and everything beside it.
+hides() { git check-ignore -q -- "${1%/*}" || echo "$1"; }
+stow_hidden() {
+  if [[ $1 == .gitignore || $1 == */.gitignore ]]; then stow "$1"
+  elif [[ $1 == */ ]] && ! git check-ignore -q -- "./$1"; then
+    [[ -z $(find "./$1" -name .gitignore -print0 | each hides) ]] || stow "$1"
+  fi
+}
+
+# Ignored files stay, such as installed dependencies, unless the target has
+# something in their place.
+stow_in_the_way() {
+  local path=${1%/}
+  if git cat-file -e "$target:$path" 2>/dev/null; then stow "$path"; return; fi
+  while [[ $path == */* ]]; do
+    path=${path%/*}
+    if [[ $(git cat-file -t "$target:$path" 2>/dev/null) == blob ]]; then stow "$1"; return; fi
+  done
+}
+stow_old_submodule() {
+  [[ $1 == 160000\ * ]] || return 0
+  local path=${1#*$'\t'}
+  [[ $(git ls-tree "$target" -- "$path") == 160000\ * ]] || stow "$path"
+}
+
+# Leaves the worktree as HEAD has it, plus ignored files.
+clean() {
+  find . -type d ! -perm -700 -exec chmod u+rwx {} \;
+  git update-index -q --ignore-submodules --refresh || true
+  git diff-index -z --name-only --no-renames --ignore-submodules=all HEAD | each stow
+  git read-tree --reset -u HEAD
+  while [[ -n $(git ls-files -z --others --directory | each stow_hidden) ]]; do :; done
+  git ls-files -z --others --directory --no-empty-directory --exclude-standard | each stow
 }
 
 case $command in
   status)
     [[ $# -eq 0 ]] || usage
-    in_tree status --short --branch
+    enter_tree
+    git status --short --branch --ignore-submodules=all
     ;;
   fetch)
     [[ $# -eq 0 ]] || usage
-    fetch "+refs/heads/*:refs/remotes/origin/*"
+    fetch --prune "$url" "+refs/heads/*:refs/remotes/origin/*"
     ;;
   switch)
     [[ $# -eq 1 ]] || usage
-    if [[ $1 == "$prefix"* && ${1#"$prefix"} =~ ^[0-9]+-[0-9]+$ ]]; then target=("$1")
-    elif [[ $1 == "origin/$default" || $1 =~ ^[0-9a-f]{7,64}$ ]]; then target=(--detach "$1")
+    if [[ $1 == "$prefix"* && ${1#"$prefix"} =~ ^[0-9]+-[0-9]+$ ]]; then ref=refs/heads/$1
+    elif [[ $1 == "origin/$default" ]]; then ref=$tracking
+    elif [[ $1 =~ ^[0-9a-f]{7,64}$ ]]; then ref=$1
     else bad "not a commit, origin/$default or one of benny's branches: $1"
     fi
-    # What an interrupted run left is kept out of the way, never committed or lost.
-    left=$(in_tree stash create)
-    if [[ -n $left ]]; then
-      "${git[@]}" update-ref "refs/benny/left/$(date +%s)" "$left"
-      in_tree reset --quiet --hard
-      echo "uncommitted changes were saved as $left"
+    target=$(git rev-parse --verify --quiet "$ref^{commit}") || bad "no commit $1"
+    enter_tree
+    mkdir -p "$common/benny/left"
+    left=$(mktemp -d "$common/benny/left/$(date +%Y%m%d-%H%M%S).XXXXXX")
+    clean >/dev/null
+    git ls-files -z --others --ignored --directory --exclude-standard | each stow_in_the_way >/dev/null
+    git ls-files -z --stage | each stow_old_submodule >/dev/null
+    rmdir "$left" 2>/dev/null || echo "what an earlier run left is now in $left"
+    git read-tree -m -u HEAD "$target"
+    if [[ $ref == refs/heads/* ]]; then git symbolic-ref HEAD "$ref"
+    else git update-ref --no-deref HEAD "$target"
     fi
-    in_tree switch --quiet --no-recurse-submodules "${target[@]}"
-    in_tree status --short --branch
+    git status --short --branch --ignore-submodules=all
+    ;;
+  commit)
+    [[ $# -ge 3 && -n $2 ]] || usage
+    report "$1"
+    message=$2
+    shift 2
+    enter_tree
+    on=$(git symbolic-ref --quiet HEAD) || on=
+    if [[ $on != "refs/heads/$branch" ]]; then
+      if git show-ref --quiet --verify "refs/heads/$branch"; then bad "$branch exists; switch to it first"; fi
+      if [[ -n $on ]] || ! git merge-base --is-ancestor HEAD "$tracking"; then bad "switch to origin/$default first"; fi
+    fi
+    for file in "$@"; do
+      [[ -n $file && ! "/$file/" =~ /(\.{0,2}|\.[gG][iI][tT])/ ]] || bad "not a file in the worktree: $file"
+      folder=$file
+      while [[ $folder == */* ]]; do
+        folder=${folder%/*}
+        [[ ! -L $folder ]] || bad "$folder is a link"
+      done
+      if [[ -L $file || ! -f $file ]]; then
+        [[ ! -L $file && ! -e $file && -n $(git --literal-pathspecs ls-files -- "$file") ]] || bad "not a plain file: $file"
+      fi
+      case $(git check-attr filter -- "$file") in
+        *": filter: unspecified" | *": filter: unset" | *": filter: set") ;;
+        *) bad "$file needs a git filter, such as Git LFS, which benny doesn't run" ;;
+      esac
+    done
+    printf '%s\0' "$@" | refuse_config
+    # Exactly these files, whatever was staged before.
+    git read-tree -m HEAD
+    printf '%s\0' "$@" | git update-index -z --add --remove --replace --stdin
+    new=$(git write-tree)
+    [[ $new != "$(git rev-parse "HEAD^{tree}")" ]] || bad "those files have no changes"
+    new=$(git commit-tree "$new" -p HEAD -m "$message")
+    if [[ -n $on ]]; then git update-ref HEAD "$new"
+    else
+      git update-ref "refs/heads/$branch" "$new" ""
+      git symbolic-ref HEAD "refs/heads/$branch"
+    fi
+    echo "$branch is now $new"
+    git diff-tree -r --no-commit-id --name-status "$new"
     ;;
   prs)
     [[ $# -eq 1 ]] || usage
-    github pr list --state all --limit 20 --search="$1" --json number,title,state,url,headRefName,isCrossRepository,mergedAt
+    # Words only: a qualifier such as repo: would reach other repositories.
+    words=${1//[^[:alnum:]_]/ }
+    find=(--search="$(tr '[:upper:]' '[:lower:]' <<<"$words")")
+    [[ ! $1 =~ ^head:([A-Za-z0-9._/-]+)$ ]] || find=(--head="${BASH_REMATCH[1]}")
+    github pr list --state all --limit 20 "${find[@]}" --json number,title,state,url,headRefName,isCrossRepository,mergedAt
     ;;
   pr)
     number "$@"
@@ -97,35 +225,32 @@ case $command in
     read -r state cross head merged <<<"$facts"
     # A merged pull request is already on the default branch, fork or not.
     if [[ $state == MERGED && $merged =~ ^[0-9a-f]+$ ]]; then
-      fetch "+refs/heads/$default:$tracking"
-      if "${git[@]}" merge-base --is-ancestor "$merged" "$tracking" 2>/dev/null; then
+      fetch "$url" "+refs/heads/$default:$tracking"
+      if git merge-base --is-ancestor "$merged" "$tracking" 2>/dev/null; then
         echo "$merged"
         exit 0
       fi
     fi
     [[ $cross == false ]] || bad "pull request $1 is from a fork and not on $default; a person has to run it"
     [[ $state == OPEN || $state == MERGED ]] || bad "pull request $1 is $state"
-    fetch "+refs/pull/$1/head:refs/benny/pull/$1"
-    got=$("${git[@]}" rev-parse "refs/benny/pull/$1")
+    fetch "$url" "+refs/pull/$1/head:refs/benny/pull/$1"
+    got=$(git rev-parse "refs/benny/pull/$1")
     [[ $got == "$head" ]] || bad "pull request $1 changed while it was fetched; try again"
     echo "$got"
     ;;
   open-pr)
-    [[ $# -eq 2 && $1 =~ ^[0-9]+\.[0-9]+$ && -n $2 && $2 != *$'\n'* ]] || usage
-    branch=$prefix${1/./-}
+    [[ $# -eq 2 && -n $2 && $2 != *$'\n'* ]] || usage
+    report "$1"
     [[ $branch != "$default" ]] || bad "$branch is the default branch"
     body=$artifacts/$1/pull-request.md
     [[ -f $body && $(readlink -f "$body") == "$(readlink -f "$artifacts")/$1/pull-request.md" ]] ||
       bad "no plain file at $body"
-    commit=$("${git[@]}" rev-parse --verify --quiet "refs/heads/$branch^{commit}") || bad "no branch $branch"
-    fetch "+refs/heads/$default:$tracking"
-    changed=$("${git[@]}" diff --no-ext-diff --no-renames --name-only "$tracking...$commit")
-    [[ -n $changed ]] || bad "$branch changes nothing"
-    # Files that configure git, CI, editors, package managers or agents.
-    if config=$(grep -E '(^|/)(\.(claude|github|vscode|idea|husky|devcontainer|cargo|yarn|mvn)/|\.(mcp\.json|git[a-z]+|npmrc|yarnrc(\.yml)?|envrc|env|ripgreprc|bash[a-z_]*|z[a-z]+rc|zprofile|zshenv|profile|pre-commit-config\.yaml)$|(bunfig\.toml|\.?lefthook\.ya?ml)$)' <<<"$changed"); then
-      bad "$branch changes configuration that benny may not: $(tr '\n' ' ' <<<"$config")"
-    fi
-    "${git[@]}" push --no-follow-tags --no-recurse-submodules "$url" "$commit:refs/heads/$branch"
+    commit=$(git rev-parse --verify --quiet "refs/heads/$branch^{commit}") || bad "no branch $branch"
+    fetch "$url" "+refs/heads/$default:$tracking"
+    base=$(git merge-base "$tracking" "$commit")
+    [[ $(git rev-parse "$base^{tree}") != "$(git rev-parse "$commit^{tree}")" ]] || bad "$branch changes nothing"
+    git diff-tree -r -z --name-only --no-renames "$base" "$commit" | refuse_config
+    git push --no-follow-tags --no-recurse-submodules "$url" "$commit:refs/heads/$branch"
     github pr create --draft --base "$default" --head "$branch" --title "$2" --body-file "$body"
     ;;
   *) usage ;;

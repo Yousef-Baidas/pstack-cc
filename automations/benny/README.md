@@ -19,7 +19,7 @@ an idle wake still costs a model call every five minutes. raise `wake` in `.clau
 
 ## what you need
 
-- claude code 2.1.341 or later, `git`, `gh` signed in, and [bun](https://bun.sh)
+- claude code 2.1.341 or later, `git`, `gh` signed in, [bun](https://bun.sh), and a `ps` that knows `-o lstart` (procps on linux; busybox's doesn't)
 - a slack mcp server that can read channel history, read a thread and reply in a thread
 - an issue tracker claude code can reach, through its own mcp server or a command-line tool such as `gh`
 - for the second role, a control skill that can drive your app. [`control-adapter.md`](./skills/reproduce-and-fix-issues/references/control-adapter.md) says what it must do
@@ -50,7 +50,7 @@ triage only reads. **reproduce runs code on this machine as you.** it edits the 
 
 - **best:** run the reproduce role in a virtual machine or container, or under a separate user account, that holds only this repository and credentials made for benny.
 - **at least:** keep the [bash sandbox](https://code.claude.com/docs/en/sandboxing) that the reproduce settings turn on. commands can then write only in the worktree, the artifact folder and temporary folders, reach no network host you haven't listed, and not read your ssh keys, `gh` login or github token variables. it needs `bubblewrap` and `socat` on linux, and the role won't start without it. anthropic says it is not a security boundary: most other files stay readable, and excluded commands run outside it.
-- **what the sandbox leaves open:** a test run can write to most of `.git`. `repo` names the repository, remote address and config itself, turns hooks off and ignores `GIT_*` variables, but a test run can still change benny's local branches and git objects. your own git commands in this checkout, and in the `benny-reproduce` worktree above all, don't have those protections. read the draft's diff on github, and don't run git in that worktree.
+- **what the sandbox leaves open:** the files in the `benny-reproduce` worktree are whatever the last test run made of them. test runs can't write to `.git`, because the reproduce settings deny it. keep that entry: [`repo`](./scripts/repo), which runs outside the sandbox, trusts what is in there. `repo` runs no hook, filter or nested repository from the worktree. your own git has no such care, so don't run git, your editor or a build in that worktree. ignored files, such as installed dependencies, and the contents of submodules stay from one report to the next, so one test run can affect a later one.
 - if your app can't run in the sandbox, use a separate machine or user. don't just turn the sandbox off.
 - if neither is acceptable, run triage alone. it works without the second role.
 
@@ -60,5 +60,6 @@ protect your default branch on github, with required reviews and no bypass for t
 
 - a wake runs with `--permission-mode dontAsk`: what the settings file doesn't allow is refused. permissions are never bypassed, and your own user-level allow rules and claude.ai connectors are not loaded.
 - a hook, [`slack-guard`](./scripts/slack-guard), refuses every post except a reply in a source-channel thread or a post in the operations channel, and any post that would notify a whole channel or group.
+- benny's commits are unsigned, and it refuses files that need a git filter. git lfs files stay pointers in its worktree.
 - benny opens draft pull requests only. it never merges, deploys or messages anyone anywhere else. the reproduce role reaches git's remote and github only through [`repo`](./scripts/repo), which can read, fetch, and open a draft from benny's own branch; `git push` and `gh` are refused.
 - with slack's own server benny posts as the account that signed in. use a separate slack account for benny if its replies should not look like yours.

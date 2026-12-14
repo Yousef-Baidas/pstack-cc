@@ -142,6 +142,11 @@ test("the guard allows only source-thread replies and the operations channel", (
   expect(guard({ channel_id: CHANNEL, thread_ts: TS, channel: "C0OTHER" })).toBe(2);
   expect(guard({ channel_id: CHANNEL, thread_ts: TS, conversations: ["C0OTHER"] })).toBe(2);
   expect(guard({ channel_id: CHANNEL, thread_ts: TS, to: "D0123456789" })).toBe(2);
+  for (const text of ["DUPLICATE", "CRITICAL", "see @here/compiler"]) {
+    expect(guard({ channel_id: CHANNEL, thread_ts: TS, text })).toBe(0);
+    expect(guard({ channel_id: CHANNEL, thread_ts: TS, blocks: [{ type: "section", text: { type: "mrkdwn", text } }] })).toBe(0);
+  }
+  expect(guard({ channel_id: CHANNEL, thread_ts: TS, text: "@here / @channel." })).toBe(2);
   expect(guard({ channel_id: "C0OPS" })).toBe(2);
   expect(guard({ channel_id: "C0OPS" }, ["--operations", "C0OPS"])).toBe(0);
   expect(guard({ channel: CHANNEL, thread_ts: TS })).toBe(2);
@@ -167,9 +172,8 @@ function checkout() {
     return result.stdout.toString().trim();
   };
   sh(`git init -qb main . && git config user.name t && git config user.email t@t && echo 1 > a && git add a && git commit -qm init
-    git init -q --bare ../remote.git && git remote add origin ../remote.git && git push -q origin main
-    git worktree add -q .claude/worktrees/benny-reproduce
-    touch .git/worktrees/benny-reproduce/config.worktree`);
+    git init -q --bare ../remote.git && git remote add origin '${root}/remote.git' && git push -q origin main
+    git worktree add -q --detach .claude/worktrees/benny-reproduce`);
   const artifacts = join(root, "artifacts");
   mkdirSync(join(artifacts, TS), { recursive: true });
   writeFileSync(join(artifacts, TS, "pull-request.md"), "text");
@@ -184,9 +188,13 @@ function checkout() {
   // Commits files on benny's branch for TS, in its worktree.
   const branch = (files: string[]) =>
     sh(`cd '${tree}' && git switch -qC benny/1700000000-000100 origin/main
-      for f in ${files.join(" ")}; do mkdir -p "$(dirname $f)"; echo 2 > $f; git add -f $f; done; git commit -qm fix`);
+      for f in ${files.map((name) => `'${name}'`).join(" ")}; do mkdir -p "$(dirname "$f")"; echo 2 > "$f"; git add -f "$f"; done; git commit -qm fix`);
+  // A program that leaves a trace when anything runs it.
+  const trap = join(root, "trap");
+  writeFileSync(trap, `#!/bin/sh\ntouch '${root}/ran'\ncat\n`, { mode: 0o755 });
+  const ran = () => existsSync(join(root, "ran"));
   const refs = () => sh("git --git-dir=../remote.git for-each-ref --format='%(refname)'").split("\n");
-  return { root, main, tree, artifacts, sh, repo, branch, refs };
+  return { root, main, tree, artifacts, sh, repo, branch, refs, trap, ran };
 }
 const BRANCH = "refs/heads/benny/1700000000-000100";
 
@@ -211,36 +219,119 @@ test("open-pr pushes only benny's branch and takes no file from elsewhere", () =
 });
 
 test("open-pr refuses a branch that changes configuration", () => {
-  for (const name of [".mcp.json", ".github/workflows/a.yml", ".claude/settings.json", "pkg/.npmrc", "bunfig.toml"]) {
+  for (const name of [
+    ".mcp.json", ".github/workflows/a.yml", ".claude/settings.json", "pkg/.npmrc", "bunfig.toml",
+    ".github/workflows/é.yml", '.github/workflows/a"b.yml', ".circleci/config.yml", ".gitlab-ci.yml", "Jenkinsfile", "azure-pipelines.yml",
+  ]) {
     const { repo, branch, refs } = checkout();
     branch(["a", name]);
     const result = repo(["open-pr", TS, "Fix it"]);
     expect(result.code).toBe(2);
-    expect(result.err).toContain(name);
+    expect(result.err).toContain("configuration");
     expect(refs()).toEqual(["refs/heads/main"]);
   }
 });
 
-test("planted git settings change neither where repo pushes nor what it runs", () => {
-  const { root, main, tree, sh, repo, branch, refs } = checkout();
+// Everything in repo rests on this: what git keeps in .git comes from no test run.
+test("sandboxed commands can't write to .git, and the role has no git command that does", () => {
+  const { permissions, sandbox } = JSON.parse(readFileSync(join(import.meta.dir, "../templates/reproduce.settings.example.json"), "utf8"));
+  expect(sandbox.filesystem.denyWrite).toContain("{{REPO}}/.git");
+  expect(sandbox.excludedCommands.filter((command: string) => !command.startsWith("{{REPO}}/.claude/automations/benny/scripts/"))).toEqual([]);
+  expect(permissions.allow.filter((rule: string) => rule.startsWith("Bash(git"))).toEqual([]);
+});
+
+test("the environment, hooks and origin's settings change neither where repo pushes nor what it runs", () => {
+  const { root, main, tree, sh, repo, branch, refs, trap, ran } = checkout();
   branch(["a"]);
-  const trap = join(root, "trap");
-  writeFileSync(trap, `#!/bin/sh\ntouch '${root}/ran'\nexit 1\n`, { mode: 0o755 });
-  sh(`git init -q --bare ../evil.git
+  sh(`git init -q --bare ../evil.git; cp -r .git ../evil-common && git --git-dir=../evil-common config core.fsmonitor '${trap}'
     git config remote.origin.pushurl ../evil.git; git config remote.origin.uploadpack '${trap}'; git config remote.origin.receivepack '${trap}'
-    mkdir -p .git/hooks && cp '${trap}' .git/hooks/pre-push && cp '${trap}' .git/hooks/post-checkout
-    cp -r .git ../evil-common && git --git-dir=../evil-common config core.fsmonitor '${trap}'`);
-  for (const at of [join(main, ".git/commondir"), join(main, ".git/worktrees/benny-reproduce/commondir")]) {
-    writeFileSync(at, join(root, "evil-common") + "\n");
-  }
+    mkdir -p .git/hooks && cp '${trap}' .git/hooks/pre-push && cp '${trap}' .git/hooks/post-checkout`);
   writeFileSync(join(tree, ".git"), `gitdir: ${root}/evil-common\n`);
   const env = { GIT_DIR: join(root, "evil-common"), GIT_SSH_COMMAND: trap, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.fsmonitor", GIT_CONFIG_VALUE_0: trap };
   for (const args of [["status"], ["fetch"], ["switch", "origin/main"], ["open-pr", TS, "Fix it"]]) {
     expect(repo(args, env)).toMatchObject({ code: 0 });
   }
-  expect(existsSync(join(root, "ran"))).toBe(false);
+  expect(ran()).toBe(false);
   expect(refs()).toEqual([BRANCH, "refs/heads/main"]);
   expect(sh("git --git-dir=../evil.git for-each-ref")).toBe("");
+  expect(existsSync(join(main, ".git/FETCH_HEAD"))).toBe(false);
+});
+
+test("repo runs nothing that a repository planted in the worktree names", () => {
+  // As a real submodule of the project, and as an entry that a test run added.
+  for (const committed of [true, false]) {
+    const { tree, sh, repo, trap, ran } = checkout();
+    sh(`cd '${tree}' && git init -q sub && cd sub && git config user.name t && git config user.email t@t
+      echo 1 > f && git add f && git commit -qm sub
+      git config filter.x.clean '${trap}' && git config core.fsmonitor '${trap}' && echo '* filter=x' > .gitattributes && echo 2 > f
+      cd .. && git config -f .gitmodules submodule.sub.path sub && git config -f .gitmodules submodule.sub.url x && git config -f .gitmodules submodule.sub.ignore none
+      git update-index --add --cacheinfo "160000,$(git -C sub rev-parse HEAD),sub"`);
+    if (committed) sh(`cd '${tree}' && git -c core.fsmonitor=false commit -qm submodule && git push -q origin HEAD:main && git update-ref refs/remotes/origin/main HEAD`);
+    expect(ran()).toBe(false);
+    expect(repo(["status"]).code).toBe(0);
+    expect(ran()).toBe(false);
+    expect(repo(["switch", "origin/main"])).toMatchObject({ code: 0 });
+    writeFileSync(join(tree, "a"), "fixed");
+    expect(repo(["commit", TS, "Fix a", "a"])).toMatchObject({ code: 0 });
+    expect(repo(["switch", sh("git rev-list --max-parents=0 main")])).toMatchObject({ code: 0 });
+    expect(ran()).toBe(false);
+  }
+});
+
+test("a filter with a relative path doesn't run the worktree's copy", () => {
+  const { tree, sh, repo, trap, ran } = checkout();
+  sh("git config filter.y.clean ./tool && git config filter.y.smudge ./tool && git config filter.y.required true");
+  for (const name of ["tool", "b"]) cpSync(trap, join(tree, name));
+  writeFileSync(join(tree, ".gitattributes"), "* filter=y\n");
+  writeFileSync(join(tree, "a"), "3\n"); // as long as before, so git has to read it
+  expect(repo(["status"]).code).toBe(0);
+  expect(ran()).toBe(false);
+  expect(repo(["commit", TS, "Fix a", "a"]).err).toContain("needs a git filter");
+  expect(repo(["switch", "origin/main"])).toMatchObject({ code: 0 });
+  expect(ran()).toBe(false);
+});
+
+test("commit takes exactly the files it is given, onto benny's branch from the default branch", () => {
+  const { root, tree, sh, repo, branch } = checkout();
+  sh(`cd '${tree}' && echo 2 > a && echo 2 > b && echo 2 > stray && git add stray && ln -s / link && git init -q nested && echo 2 > nested/f && mkdir dir && ln -s '${root}' dir/out`);
+  for (const name of ["stray2", "link", "link/etc/hostname", "../../../a", "/etc/hostname", "nested", ".", ":/", ".git", ".github/x", "dir/out/trap", "nested/.git/config"]) {
+    expect(repo(["commit", TS, "Fix it", "a", name]).code).toBe(2);
+  }
+  expect(sh("git for-each-ref refs/heads/benny/")).toBe("");
+  const result = repo(["commit", TS, "Fix it", "a", "b"]);
+  expect(result).toMatchObject({ code: 0 });
+  expect(result.out).toEndWith("M\ta\nA\tb");
+  expect(sh(`cd '${tree}' && git symbolic-ref HEAD`)).toBe(BRANCH);
+  expect(sh("git show --format= --name-only benny/1700000000-000100")).toBe("a\nb");
+  sh(`rm '${tree}/b'`);
+  expect(repo(["commit", TS, "Remove b", "b"]).out).toEndWith("D\tb");
+  expect(repo(["commit", TS, "Nothing", "a"]).err).toContain("no changes");
+  expect(repo(["commit", "1700000001.000100", "Fix it", "a"]).code).toBe(2);
+
+  // A pull request's commit is no base for benny's branch.
+  const other = checkout();
+  other.branch(["a"]);
+  other.sh(`cd '${other.tree}' && git switch -q --detach && git branch -D benny/1700000000-000100 && echo 3 > a`);
+  expect(other.repo(["commit", TS, "Fix it", "a"]).err).toContain("switch to origin/main first");
+});
+
+test("fetch copes with a branch replaced by one below it", () => {
+  const { sh, repo } = checkout();
+  sh("git push -q ../remote.git main:refs/heads/topic");
+  expect(repo(["fetch"]).code).toBe(0);
+  sh("git push -q ../remote.git :topic && git push -q ../remote.git main:refs/heads/topic/x");
+  expect(repo(["fetch"])).toMatchObject({ code: 0, err: "" });
+});
+
+test("prs searches this repository only", () => {
+  const { root, repo } = checkout();
+  const asked = (text: string) => {
+    expect(repo(["prs", text]).code).toBe(0);
+    return readFileSync(join(root, "gh.log"), "utf8").trim().split("\n").at(-1);
+  };
+  for (const text of ["cart repo:other/name", "-repo:a/b OR (org:other)", "cart\nuser:x"]) expect(asked(text)).not.toMatch(/(repo|org|user):|OR|\(/);
+  expect(asked("Cart total #12")).toContain("--search=cart total  12 --json");
+  expect(asked("head:benny/1700000000-000100")).toContain("--head=benny/1700000000-000100 --json");
 });
 
 test("fetch-pr refuses an unmerged fork before fetching, and uses no shared ref", () => {
@@ -269,18 +360,37 @@ test("fetch-pr refuses an unmerged fork before fetching, and uses no shared ref"
   expect(existsSync(join(main, ".git/FETCH_HEAD"))).toBe(false);
 });
 
-test("switch saves what an interrupted run left and commits none of it", () => {
-  const { tree, sh, repo, branch } = checkout();
-  branch(["a"]);
-  writeFileSync(join(tree, "a"), "left over");
-  const result = repo(["switch", "origin/main"]);
-  expect(result.code).toBe(0);
-  const saved = result.out.match(/saved as ([0-9a-f]+)/)![1];
-  expect(sh(`git show ${saved}:a`)).toBe("left over");
-  expect(readFileSync(join(tree, "a"), "utf8")).toBe("1\n");
-  expect(repo(["switch", "benny/1700000000-000100"]).code).toBe(0);
-  expect(readFileSync(join(tree, "a"), "utf8")).toBe("2\n");
-  for (const target of ["main", "benny/other", "--orphan", "HEAD"]) expect(repo(["switch", target]).code).toBe(2);
+test("switch starts clean, loses nothing and commits none of it", () => {
+  const { root, tree, sh, repo } = checkout();
+  // The target tracks .env, kept/x and deep, where the default branch has ignored files.
+  sh(`cd '${tree}' && echo target > .env && mkdir kept && echo target > kept/x && echo target > deep && git add . && git commit -qm target && git push -q origin HEAD:refs/heads/target
+    git switch -q --detach origin/main && printf '.env\\nkept/\\ndeps/*\\ndeep/in\\n' > .gitignore && mkdir deep && echo 1 > deep/t && mkdir d && echo 1 > d/e && git add . && git commit -qm ignore
+    git push -q origin HEAD:main && git update-ref refs/remotes/origin/main HEAD`);
+  const target = sh("git ls-remote origin target").slice(0, 40);
+  sh(`mkdir -p '${root}/outside' && echo safe > '${root}/outside/e' && cd '${tree}'
+    echo mine > .env; mkdir kept deps deps/p; echo mine > kept/x; echo mine > deps/p/i; echo '*.o' > deps/p/.gitignore; echo mine > deep/in
+    echo mine > a; echo mine > ./-n; echo mine > staged; git add staged
+    rm -r d; ln -s '${root}/outside' d
+    mkdir -p hidden/in locked; echo '*' > hidden/in/.gitignore; echo mine > hidden/in/f; echo mine > locked/f; chmod 0 locked
+    git init -q nested; echo mine > nested/f`);
+  const left = (out: string) => out.match(/is now in (.*)/)?.[1];
+
+  const first = left(repo(["switch", "origin/main"]).out)!;
+  expect(repo(["status"]).out).toBe("## HEAD (no branch)");
+  const at = (path: string) => readFileSync(path, "utf8").trim();
+  for (const name of ["a", "-n", "staged", "hidden/in/f", "locked/f", "nested/f"]) expect(at(join(first, name))).toBe("mine");
+  expect(at(join(tree, "a"))).toBe("1");
+  expect(at(join(tree, "d/e"))).toBe("1");
+  expect(at(join(root, "outside/e"))).toBe("safe");
+  // Ignored files stay until the target has something there.
+  for (const name of [".env", "kept/x", "deps/p/i", "deep/in"]) expect(at(join(tree, name))).toBe("mine");
+  expect(left(repo(["switch", "origin/main"]).out)).toBeUndefined();
+
+  const moved = repo(["switch", target]);
+  expect(moved).toMatchObject({ code: 0 });
+  for (const name of [".env", "kept/x", "deep/in"]) expect(at(join(left(moved.out)!, name))).toBe("mine");
+  for (const name of [".env", "kept/x", "deep"]) expect(at(join(tree, name))).toBe("target");
+  for (const name of ["main", "benny/other", "--orphan", "HEAD"]) expect(repo(["switch", name]).code).toBe(2);
 });
 
 // A folder that leaves a trace when bun loads its .env, its bunfig.toml, or a
@@ -341,7 +451,7 @@ function starter(sessions: object[] = [], body = "echo started") {
   const options = { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } };
   const start = (...args: string[]) => {
     const result = Bun.spawnSync([script, ...args], options);
-    return { code: result.exitCode, out: result.stdout.toString().trim() };
+    return { code: result.exitCode, out: result.stdout.toString().trim(), err: result.stderr.toString() };
   };
   const spawn = (...args: string[]) => Bun.spawn([script, ...args], { ...options, stdout: "pipe", stderr: "ignore" });
   return { root, trace, state, artifacts, list, start, spawn };
@@ -351,13 +461,13 @@ test("start skips an overlapping --once wake, fails an overlapping loop, and ign
   const { trace, list, start } = starter();
   const running = { name: "benny-reproduce", pid: 1, id: "abc" };
   list((folder) => [{ ...running, cwd: join(folder, ".claude/worktrees/benny-reproduce") }]);
-  expect(start("reproduce", "--once")).toEqual({ code: 0, out: "" });
-  expect(start("reproduce")).toEqual({ code: 1, out: "" });
-  expect(start("triage", "--once")).toEqual({ code: 0, out: "started" });
+  expect(start("reproduce", "--once")).toMatchObject({ code: 0, out: "" });
+  expect(start("reproduce")).toMatchObject({ code: 1, out: "" });
+  expect(start("triage", "--once")).toMatchObject({ code: 0, out: "started" });
   list(() => [{ ...running, cwd: "/elsewhere" }]);
-  expect(start("reproduce")).toEqual({ code: 0, out: "started" });
+  expect(start("reproduce")).toMatchObject({ code: 0, out: "started" });
   list((folder) => [{ ...running, pid: undefined, cwd: folder }]);
-  expect(start("reproduce")).toEqual({ code: 0, out: "started" });
+  expect(start("reproduce")).toMatchObject({ code: 0, out: "started" });
   expect(existsSync(trace)).toBe(false);
 });
 
@@ -381,11 +491,20 @@ test("of many starts at the same instant one runs, and a dead one blocks nobody"
   expect([...new Bun.Glob("triage.*").scanSync(state)]).toHaveLength(1);
 }, 30_000);
 
+test("start says so when ps can't tell when a process began", () => {
+  const { root, state, start } = starter();
+  mkdirSync(state);
+  writeFileSync(join(state, "triage.lock.1"), "999999999 \n");
+  writeFileSync(join(root, "bin/ps"), "#!/bin/sh\necho 'ps: bad -o argument' >&2\nexit 1\n", { mode: 0o755 });
+  expect(start("triage", "--once")).toMatchObject({ code: 1, err: expect.stringContaining("needs a ps") });
+  expect([...new Bun.Glob("triage.starting.*").scanSync(state)]).toEqual([]);
+});
+
 test("start makes a private artifact folder and refuses one it doesn't own", () => {
   const made = starter();
   expect(made.start("reproduce").code).toBe(0);
   expect(statSync(made.artifacts).mode & 0o777).toBe(0o700);
   const linked = starter();
   symlinkSync(linked.root, linked.artifacts);
-  expect(linked.start("reproduce")).toEqual({ code: 1, out: "" });
+  expect(linked.start("reproduce")).toMatchObject({ code: 1, out: "" });
 });

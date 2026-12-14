@@ -160,7 +160,7 @@ Replace every `{{...}}` in the two settings files and in `start`:
 
 | Placeholder | Value |
 | --- | --- |
-| `{{REPO}}` | absolute path of the main checkout |
+| `{{REPO}}` | absolute path of the main checkout, as `pwd -P` prints it there: the sandbox may not protect a path that goes through a link |
 | `{{PSTACK_ROOT}}` | `pstack.root` |
 | `{{STATE_DIRECTORY}}` | `state.directory` |
 | `{{ARTIFACT_DIRECTORY}}` | `control.artifact_directory` |
@@ -173,9 +173,9 @@ Replace every `{{...}}` in the two settings files and in `start`:
 | `{{CHANNEL_INPUT}}`, `{{THREAD_INPUT}}` | from section 4 |
 | `{{CONTROL_COMMAND}}`, `{{TEST_COMMAND}}` | one `Bash(<command> *)` entry for each command the control skill and the repository's checks run |
 
-The example paths begin with one slash of their own, so `Read(/{{REPO}}/...)` becomes `Read(//home/you/...)`, which is how a rule names an absolute path. When `branch_prefix` is not `benny/`, change it in the two `scripts/repo` entries and the `git switch` rule too. When `slack.mcp_server` is not `slack`, change `enabledMcpjsonServers` too. When `slack.operations_edit_tool` is set, allow it in the reproduce file and give it a second hook entry with the same command.
+The example paths begin with one slash of their own, so `Read(/{{REPO}}/...)` becomes `Read(//home/you/...)`, which is how a rule names an absolute path. When `branch_prefix` is not `benny/`, change it in the two `scripts/repo` entries too. When `slack.mcp_server` is not `slack`, change `enabledMcpjsonServers` too. When `slack.operations_edit_tool` is set, allow it in the reproduce file and give it a second hook entry with the same command.
 
-Keep the lists narrow. Never use a bare `Bash`, a whole-server rule such as `mcp__slack__*`, or `bypassPermissions`. Never allow the reproduce role `gh`, `git push` or `git fetch`: it does what it needs of them through `scripts/repo`. A wake loads the project's own `.claude/settings.json` too, so read its `permissions.allow` and hooks with the user, and name anything that would let a wake post, merge or deploy.
+Keep the lists narrow. Never use a bare `Bash`, a whole-server rule such as `mcp__slack__*`, or `bypassPermissions`. Never allow the reproduce role `gh` or a git command that writes: it does what it needs of them through `scripts/repo`. A wake loads the project's own `.claude/settings.json` too, so read its `permissions.allow` and hooks with the user, and name anything that would let a wake post, merge or deploy.
 
 Both roles read `../../templates/triage-automation-prompt.md` or `../../templates/reproduce-automation-prompt.md` from the copied pack on every wake. `start` passes the path, so nothing is pasted into a session. Read `../../FOR_AGENTS.md` to check that the finished configuration matches the user's intent.
 
@@ -189,6 +189,8 @@ It runs the app and the tests with its own edits, and can run a pull request's c
 - Run the setup check in `../reproduce-and-fix-issues/references/control-adapter.md` with the filled settings file, not only in this session. On Linux each command has its own loopback network, so a server started by one command can't be reached from the next. The control skill must start and drive the app in one command.
 - Add a host to `sandbox.network.allowedDomains` or a folder to `sandbox.filesystem.allowWrite` only when the app needs it. A command can send anything it can read to a listed host, so never list `github.com`.
 - Add `~`-paths of other credentials on this machine to `sandbox.credentials.files`, and variables that hold one to `sandbox.credentials.envVars`. The GitHub tokens are already there.
+- Keep `{{REPO}}/.git` in `sandbox.filesystem.denyWrite`. `scripts/repo` runs outside the sandbox and trusts what is in there. `.git` must be a folder in the main checkout. Prove it in the setup check: there, the sandboxed test command run on a throwaway test that writes `.git/benny-probe` in the main checkout must fail with a read-only file system.
+- If the repository uses Git LFS or another git filter, tell the user that benny sees those files unfiltered and won't commit them.
 - Never put the control or test command in `excludedCommands`. If the app can't run in the sandbox, the role needs its own machine or user. Leave it disabled until it has one.
 
 Also have the user protect the default branch on GitHub, with no bypass for the account benny uses.

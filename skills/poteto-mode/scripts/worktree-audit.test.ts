@@ -210,6 +210,41 @@ describe("readable input", () => {
   });
 });
 
+describe("a chat that ran this script", () => {
+  function ownOutput(): string {
+    const run = spawnSync(SCRIPT, ["-b", "main", repo], { env: environment(), encoding: "utf8" });
+    return JSON.stringify({ type: "user", cwd: repo, output: run.stdout }) + "\n";
+  }
+
+  it("is not a chat in the worktrees it lists", () => {
+    const worktree = addWorktree("plain");
+    const output = ownOutput();
+    expect(output).toContain("\\t" + worktree + "\\n");
+    writeChat(folderOf(repo), output, 0);
+    expect(audit().rows).toMatchObject([{ bucket: "safe", lastChat: "-" }]);
+  });
+
+  it("counts for the worktree it also used", () => {
+    const used = addWorktree("used", "used");
+    const listed = addWorktree("listed", "listed");
+    writeChat(folderOf(repo), ownOutput() + command("cd " + used + " && make"), 0);
+    const buckets = new Map(audit().rows.map((row) => [row.worktree, row.bucket]));
+    expect(buckets).toEqual(new Map([[used, "verify-recent-chat"], [listed, "safe"]]));
+  });
+
+  it.each(["t", "\\t", "\\\\t", "\n", "\t "])("counts a path after %j", (before) => {
+    const worktree = addWorktree("plain");
+    writeChat(folderOf(repo), line(repo) + command(before + worktree), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it.each(["\t", "\\\t"])("does not count a path after %j", (before) => {
+    const worktree = addWorktree("plain");
+    writeChat(folderOf(repo), line(repo) + command(before + worktree), 0);
+    expect(bucket()).toBe("safe");
+  });
+});
+
 describe("chats started in a subfolder", () => {
   it("finds one below the worktree", () => {
     const cwd = join(addWorktree("plain"), "packages/app");

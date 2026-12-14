@@ -9,6 +9,7 @@
 #
 # LAST_CHAT counts chats started in the main worktree, in the worktree itself, or
 # in a subfolder of either. A chat started anywhere else is not seen.
+# This table in a chat does not count; a chat that lists worktrees another way does.
 #
 # Usage: worktree-audit.sh [-b|--base <ref>] [repo-path]
 #   repo-path defaults to the current repo.
@@ -234,13 +235,16 @@ while IFS= read -r -d '' wt; do
 	# Most recent chat whose transcript names this worktree. After the path comes
 	# a character that cannot continue the name, so glint-482 does not match
 	# glint-482-r37 or glint-482.old. "glint-482." at the end of a sentence does.
+	# A path right after a tab, \t in JSON, is a row of this script's own table.
+	# After an even number of backslashes the t is a letter.
 	last="-"; last_ts=0; dirs=(${main_dirs[@]+"${main_dirs[@]}"})
 	if [ "$chats_searchable" = yes ]; then add_chats "$wt" || known=no; fi
 	if [ ${#dirs[@]} -gt 0 ]; then
 		# The path as JSON writes it, without the quotes around it, as a regex.
 		json=$(jq -cn --arg p "$wt" '$p'); json=${json%'"'}; json=${json#'"'}
 		json=$(printf '%s' "$json" | sed 's/[][\.*+?(){}|^$]/\\&/g')
-		rg -l0 --no-config --no-ignore --hidden -aL -g '*.jsonl' -e "${json}[._-]*(?-u:[^A-Za-z0-9._-]|\$)" -- "${dirs[@]}" > "$tmp/hits" 2>/dev/null
+		before='(?-u:^|[^t]|(^|[^\\])(\\\\)*t)'
+		rg -l0 --no-config --no-ignore --hidden -aL -g '*.jsonl' -e "$before${json}[._-]*(?-u:[^A-Za-z0-9._-]|\$)" -- "${dirs[@]}" > "$tmp/hits" 2>/dev/null
 		[ $? -le 1 ] || { warn "rg could not search every transcript"; known=no; }
 		if [ -s "$tmp/hits" ]; then
 			xargs -0 stat "${stat_fmt[@]}" < "$tmp/hits" > "$tmp/times" 2>/dev/null \

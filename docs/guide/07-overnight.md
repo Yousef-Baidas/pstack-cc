@@ -50,7 +50,7 @@ This port's full background `/loop` run hasn't been tested live yet, so watch a 
 3. **Send the contract, then type `/bg`.** The session moves to the background and keeps its permission mode and its loop. If a monitor is already running, `/bg` asks first and then stops it, so tell the session to start it again. This session is the root of the run.
 4. **Leave the computer on and awake.** You can close the terminal.
 
-The root sets itself a done check, one command that passes only when your finish condition is true. When the root tries to finish, a hook runs that command and sends the root back to work with the output if it fails. The command has 540 seconds, and running out counts as a failure. The hook isn't a guarantee: after eight blocks in a row with no tool call between them, Claude Code ends the turn anyway. The hook needs [Bun](https://bun.sh) 1.3.3 or later. Between turns the root can wait, and these wake it:
+After `/bg`, the root sets itself a done check, one command that passes only when your finish condition is true. The check belongs to one session id, and `/bg` and `/clear` each start a new one, so a check set before either is dropped. If the root already had one, tell it to set it again. When the root tries to finish, a hook runs that command and sends the root back to work with the output if it fails. The command has 540 seconds, and running out counts as a failure. The hook isn't a guarantee: after eight blocks in a row with no tool call between them, Claude Code ends the turn anyway. The hook needs [Bun](https://bun.sh) 1.3.3 or later. Between turns the root can wait, and these wake it:
 
 - The `/loop` heartbeat. An hourly one can come up to 30 minutes late.
 - A watcher on an event, such as CI finishing.

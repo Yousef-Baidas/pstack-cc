@@ -2,15 +2,14 @@
 
 The free tools pstack-cc uses, what needs each one, and its license. **Apart from the cases below, pstack-cc installs none of them; the operator does.**
 
-Five places install something, or tell the agent to, so know about them first:
+Four places install something, or tell the agent to, so know about them first:
 
 - `skills/poteto-mode/scripts/bootstrap.ts` runs `bun install --frozen-lockfile` inside its own folder on the first `watch-pr` run, and again whenever `package.json` or `bun.lock` changes.
 - `skills/statechart/scripts/run.ts` and `lean/run.ts` ask mise to install TLC, Java or Lean when they can't find them.
 - `skills/statechart/references/render.md` tells the agent to install `pele@1.9.0` from npm, once, outside the repo.
 - The `statechart` render tests run `npm install` into `~/.cache/statechart`.
-- `skills/make-bot-ui/SKILL.md` tells the agent to run Tailscale's install script with `sudo`. In pstack-cc, installing Tailscale is the operator's step: do it yourself before you use the skill.
 
-Names such as `control-ui` are skills; type one as `/pstack-cc:control-ui`. [UPSTREAM.md](./UPSTREAM.md) says where each part comes from. `create-skill` checks a skill with `claude plugin validate`, which comes with Claude Code.
+Names such as `control-ui` are skills; type one as `/pstack-cc:control-ui`. [UPSTREAM.md](./UPSTREAM.md) says where each part comes from. `create-skill` checks a skill with `claude plugin validate`, which comes with Claude Code. `make-bot-ui` needs Claude Code 2.1.259 or later, and benny 2.1.341 or later.
 
 "Required" means the skill or script can't do its job without the tool. Paths are relative to the repo root; `playbooks/` is short for `skills/poteto-mode/playbooks/`. Commands every Linux or macOS system has (bash, awk, curl, `top`, `df`) are left out.
 
@@ -19,7 +18,8 @@ Names such as `control-ui` are skills; type one as `/pstack-cc:control-ui`. [UPS
 | Tool | Needed by | Required? | Version | License |
 | --- | --- | --- | --- | --- |
 | git | see the list below | Required | none pinned | [GPL-2.0-only](https://github.com/git/git/blob/master/COPYING) |
-| git | `worktree-audit.sh` | Required | 2.36 or newer | as above |
+| git | `worktree-audit.sh` | Required; the script stops when git is older | 2.36 or newer | as above |
+| git | `scripts/pstack-run`, `poteto-agent` | Required | 2.31 or newer, for `git rev-parse --path-format` | as above |
 | GitHub CLI (`gh`) | see the list below | Required | none pinned | [MIT](https://github.com/cli/cli/blob/trunk/LICENSE) |
 | GitHub CLI (`gh`) | `worktree-audit.sh` | Required, logged in, when the repo has a remote; see below the list | none pinned | as above |
 | jq | `worktree-audit.sh` | Required; see below the list | none pinned | [MIT](https://github.com/jqlang/jq/blob/master/COPYING), with some bundled code under other permissive terms |
@@ -31,9 +31,9 @@ Many of these never name the command; they say "commit", "diff against main" or 
   - Scripts: `watch-pr`, `worktree-audit.sh`.
   - Playbooks: Authoring a skill, Autonomous run, Autopilot-full, Autopilot-stack, Babysit, Bug fix, Feature, Hillclimb, Opening a PR, Perf issue, Refactoring, Shipping, Visual parity.
   - Skills: `automate-me`, `blast-radius`, `correct`, `interrogate`, `maintain-verification-skill`, `recall`, `why`.
-  - Automations: benny, to check for existing fixes and open draft PRs.
+  - Automations: benny, to check for existing fixes, and to push its own branches and open draft PRs through `automations/benny/scripts/remote`.
 - **git only**
-  - Scripts: `scripts/check-no-cursor-terms`, which lists the repo's files with `git ls-files`.
+  - Scripts: `scripts/check-no-cursor-terms`, which lists the repo's files with `git ls-files`, and `scripts/pstack-run`, which checks branches, commits and worktrees.
   - Agents: `poteto-agent`, to check out the branch or commit its brief names.
   - Playbooks: Pause safely, Session pickup, Worktree cleanup.
   - Skills: `arena`, `create-formal-verification-skill`, `deslop`, `figure-it-out`, `maintain-formal-verification-skill`, `no-comments` with the `comment-sicko` agent, `no-prose`, `swarm`.
@@ -41,13 +41,18 @@ Many of these never name the command; they say "commit", "diff against main" or 
 - **`gh` only**
   - Skills: `ketchup` and `ketchup-video`, to check PR and CI state.
 
-`worktree-audit.sh` does not stop when `gh`, `jq` or `rg` is missing, or when it can't read a transcript, a path or the worktree itself. If that leaves it unable to tell whether a worktree is safe to delete, it marks it `unknown, check by hand`, never `safe`, and prints the cause to stderr.
+`worktree-audit.sh` stops when git is older than 2.36. It does not stop when `gh`, `jq` or `rg` is missing, or when it can't read a transcript, a path or the worktree itself. If that leaves it unable to tell whether a worktree is safe to delete, it marks it `unknown, check by hand`, never `safe`, and prints the cause to stderr.
 
 ## Runtimes
 
 | Tool | Needed by | Required? | Version | License |
 | --- | --- | --- | --- | --- |
 | Bun | `skills/poteto-mode/scripts/` (`bootstrap.ts`, `watch-pr`), so the Babysit playbook | Required | none pinned | [MIT](https://github.com/oven-sh/bun/blob/main/LICENSE.md); includes LGPL-2 parts |
+| Bun | `scripts/pstack-run`, so the Autopilot and Shipping playbooks' background sessions and the done check | Required. Without Bun on `PATH`, the Stop hook (`hooks/stop.sh`) skips the done check and says so | none pinned | as above |
+| Bun | the `pstack-run` test, `bun test scripts/pstack-run.test.ts` | Required for that test only, with git | none pinned | as above |
+| Bun | `automations/benny/`: its `start` script, the `slack-guard` hook and one setup command | Required | none pinned | as above |
+| Bun | the benny script tests, `bun test automations/benny/scripts` | Required for those tests only | none pinned | as above |
+| Bun or Node.js | `make-bot-ui`, to run `server.mjs`, which uses no packages | One of the two | none pinned | as above, [Node: MIT](https://github.com/nodejs/node/blob/main/LICENSE) |
 | Bun | the `worktree-audit.sh` test, `bun test worktree-audit` in `skills/poteto-mode/scripts/` | Required for that test only, with git, `jq` and `rg` | none pinned | as above |
 | Node.js, Bun or Deno | `skills/statechart/scripts/statechart` | One of the three | Node 22.18 to 22.x or 23.6+, Bun 1.1.5+, Deno 2.0+ | [Node: MIT](https://github.com/nodejs/node/blob/main/LICENSE), [Deno: MIT](https://github.com/denoland/deno/blob/main/LICENSE.md) |
 | Node.js | `scripts/check-no-cursor-terms`, the check for leftover upstream names | Required for that check only | none pinned | as above |
@@ -79,6 +84,13 @@ Many of these never name the command; they say "commit", "diff against main" or 
 | Python 3 | `control-cli` pseudo-terminal script | Optional, as above | none pinned | [PSF-2.0](https://github.com/python/cpython/blob/main/LICENSE) |
 | Expect | `control-cli`, `create-verification-skill` | Optional, as above | none pinned | [Public domain](https://github.com/tcltk-depot/expect/blob/main/license.terms) (no SPDX id) |
 | asciinema | `control-cli` terminal demos | Optional: only when a demo is asked for | none pinned | [GPL-3.0-or-later](https://github.com/asciinema/asciinema/blob/develop/Cargo.toml) |
+
+## Sandbox
+
+| Tool | Needed by | Required? | Version | License |
+| --- | --- | --- | --- | --- |
+| bubblewrap (Linux) | `automations/benny/`, for the Bash sandbox its reproduce role runs in | Required on Linux for that role, which won't start without it; triage doesn't need it | none pinned | [LGPL-2.0-or-later](https://github.com/containers/bubblewrap/blob/main/COPYING) |
+| socat (Linux) | as above | as above | none pinned | [GPL-2.0-only](http://www.dest-unreach.org/socat/) |
 
 ## Video
 
@@ -114,14 +126,14 @@ All optional. `benchmark-checklist` names the profilers as examples.
 
 | Tool | Needed by | Required? | Version | License |
 | --- | --- | --- | --- | --- |
-| Tailscale client | `make-bot-ui` | Required to reach the page from another device; the operator installs it | none pinned | [BSD-3-Clause](https://github.com/tailscale/tailscale/blob/main/LICENSE); the macOS, iOS and Windows GUI wrappers are [not open source](https://github.com/tailscale/tailscale#other-clients) |
-| Headscale | `make-bot-ui`, as a self-hosted replacement for Tailscale's hosted control server | Optional; this project's choice, not named in the skill | none pinned | [BSD-3-Clause](https://github.com/juanfont/headscale/blob/main/LICENSE) |
+| Tailscale client | `make-bot-ui` | Optional: only to reach the page from another device. The operator installs it and logs in | none pinned | [BSD-3-Clause](https://github.com/tailscale/tailscale/blob/main/LICENSE); the macOS, iOS and Windows GUI wrappers are [not open source](https://github.com/tailscale/tailscale#other-clients) |
+| Headscale | `make-bot-ui`, as a self-hosted replacement for Tailscale's hosted control server | Optional; the skill names it as the open-source choice | none pinned | [BSD-3-Clause](https://github.com/juanfont/headscale/blob/main/LICENSE) |
 
 ## Not open source
 
 | Service or tool | Needed by | Required? | Terms |
 | --- | --- | --- | --- |
 | Slack | `automations/benny/` | Required | Proprietary service with a [free plan](https://slack.com/help/articles/115002422943-Usage-limits-for-free-workspaces) that shows only the last 90 days of messages and limits the number of apps |
-| A Slack MCP server | `automations/benny/` | Required to read and reply in threads | Not chosen yet, so its license is not confirmed. Slack hosts [its own](https://docs.slack.dev/ai/slack-mcp-server/) |
+| A Slack MCP server | `automations/benny/` | Required; the operator picks one that can read a channel's history, read a thread and reply in a thread | Depends on the server. Setup gives the command for [Slack's hosted one](https://docs.slack.dev/ai/slack-mcp-server/), which a workspace admin has to approve |
 | `xcrun simctl`, from Apple's Xcode | Worktree cleanup playbook | Optional: only to clear iOS simulators on a Mac | Proprietary, under [Apple's Xcode agreement](https://www.apple.com/legal/sla/docs/xcode.pdf) |
-| An issue tracker | `automations/benny/` | Required; the operator picks it | Depends on the tracker |
+| An issue tracker | `automations/benny/` | Required; the operator picks it. Claude Code reaches it through an MCP server or a command-line tool such as `gh` | Depends on the tracker |

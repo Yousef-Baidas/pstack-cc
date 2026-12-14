@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { childEnv, clearCheck, isWaiting, setCheck, showCheck, stateRoot, stopHook } from "./pstack-run-done-check.ts";
+import { GUARDED_TOOLS, guardHook } from "./pstack-run-guard.ts";
 
 const HELP = `pstack-run: start, watch and continue the background sessions of an unattended run
 
@@ -52,9 +53,15 @@ refuses to start the session.
 A branch name picks the newest session on that branch.
 
 The record is a log. What continue repeats is kept in \${XDG_STATE_HOME:-~/.local/state}/pstack-cc,
-and a session with no state there can't be continued. That protects against a session that edits
-the record, not against one that can write the state folder, such as one in auto mode: it could
-change its own permission mode, flags and worktree.
+and a session with no state there can't be continued. So editing the record changes nothing.
+A session that pstack-run started, and its subagents, may not change that folder in any
+permission mode. A deny rule stops the file tools there, and the shell writes Claude Code
+recognizes. A hook refuses shell commands and MCP calls whose text names the folder, even to
+read it, or that move or delete a folder above it. It refuses a call it can't check, so without
+Bun such a session runs no commands and edits no files.
+All this reads the text of a call, so it is no wall: a script written to a file first, a command
+that hides the path, another claude the session starts itself, or a change
+to pstack-run's own files gets past it. A container or a separate user account would stop those.
 
 Exits 0 on success, 1 on a failure or refusal, 2 on a usage error, and continue passes on the
 exit code of a failed claude.`;
@@ -68,7 +75,7 @@ const ROLE_DEFAULTS = {
   owner: { model: "opus", effort: "medium" },
   verifier: { model: "sonnet", effort: "medium" },
 } as const;
-// start has its own option for the mode, and needs --settings for PSTACK_ROLE.
+// start has its own option for the mode, and needs --settings for PSTACK_ROLE and the guard.
 const REFUSED_FLAG = /^(--|--settings|--permission-mode|--(allow-)?dangerously-skip-permissions)(=|$)/;
 // Linux refuses a single argument over 128 KiB, and the kickoff adds some lines to the prompt.
 const MAX_PROMPT_BYTES = 120_000;
@@ -377,10 +384,32 @@ function readPrompt(path: string): string {
   return prompt;
 }
 
+/**
+ * A session must not change what continue repeats for it. The settings go on its own command line,
+ * so no other session pays for the hook. disableAllHooks is spelled out because a project's
+ * settings, which the session can write, could turn the hook off.
+ */
+function sessionSettings(role: Role): string {
+  const state = resolve(stateRoot());
+  const sessions = join(state, "sessions");
+  // A sandbox turns the deny rule into a read-only mount, which needs the folder.
+  mkdirSync(sessions, { recursive: true });
+  const hooks = [{ type: "command", command: join(import.meta.dir, "pstack-run"), args: ["guard-hook", state], timeout: 30, onFailure: "block" }];
+  return JSON.stringify({
+    env: { PSTACK_ROLE: role },
+    permissions: { deny: ["Edit(/" + sessions + "/**)"] },
+    disableAllHooks: false,
+    hooks: {
+      PreToolUse: [{ matcher: GUARDED_TOOLS, hooks }],
+      PreSkillShellCommand: [{ matcher: "Bash|PowerShell", hooks }],
+    },
+  });
+}
+
 function sessionFlags(session: Pick<Session, "role" | "model" | "effort" | "permissionMode" | "flags">, folder: string): string[] {
   return [
     "--add-dir", folder,
-    "--settings", JSON.stringify({ env: { PSTACK_ROLE: session.role } }),
+    "--settings", sessionSettings(session.role),
     "--model", session.model,
     "--effort", session.effort,
     ...(session.permissionMode ? ["--permission-mode", session.permissionMode] : []),
@@ -421,7 +450,7 @@ function kickoff(options: { branch: string; exists: boolean; sha: string; ports:
 
 function refuseFlags(flags: readonly string[]): void {
   const refused = flags.find((flag) => REFUSED_FLAG.test(flag));
-  if (refused) throw new UsageError(refused + " can't be passed on. The permission mode is start's own --permission-mode, and --settings carries PSTACK_ROLE");
+  if (refused) throw new UsageError(refused + " can't be passed on. The permission mode is start's own --permission-mode, and --settings carries PSTACK_ROLE and the guard");
 }
 
 async function start(args: string[], claudeFlags: string[]): Promise<number> {
@@ -834,6 +863,9 @@ export async function main(argv: string[]): Promise<number> {
         return await doneCheck(args, rest);
       case "stop-hook":
         await stopHook();
+        return 0;
+      case "guard-hook":
+        console.log(guardHook(args[0] ?? resolve(stateRoot()), await Bun.stdin.text()));
         return 0;
       default:
         throw new UsageError("unknown command " + command);

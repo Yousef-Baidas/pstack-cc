@@ -107,6 +107,20 @@ async function until(test: () => boolean): Promise<void> {
   for (const deadline = Date.now() + 5_000; !test(); await Bun.sleep(20)) if (Date.now() > deadline) throw new Error("timed out");
 }
 
+function settings(role: string): string {
+  const state = join(root, "state/pstack-cc");
+  const hooks = [{ type: "command", command: SCRIPT, args: ["guard-hook", state], timeout: 30, onFailure: "block" }];
+  return JSON.stringify({
+    env: { PSTACK_ROLE: role },
+    permissions: { deny: ["Edit(/" + state + "/sessions/**)"] },
+    disableAllHooks: false,
+    hooks: {
+      PreToolUse: [{ matcher: "^(Bash|PowerShell|Monitor|Edit|Write|MultiEdit|NotebookEdit|mcp__.*)$", hooks }],
+      PreSkillShellCommand: [{ matcher: "Bash|PowerShell", hooks }],
+    },
+  });
+}
+
 describe("start", () => {
   it("writes the kickoff, the flags and one record row", async () => {
     const result = await start("feat/a", "--ports", "4100-4109", "--permission-mode", "acceptEdits", "--", "--plugin-dir", "/x y");
@@ -124,7 +138,7 @@ describe("start", () => {
     expect(args[1]).toContain(folder + "/feat-a.trail.tsv");
     expect(lines.slice(-2)).toEqual(["Build the thing.", ""]);
     expect(args.slice(2)).toEqual([
-      "--worktree", "feat-a", "--name", "feat-a", "--add-dir", folder, "--settings", '{"env":{"PSTACK_ROLE":"owner"}}',
+      "--worktree", "feat-a", "--name", "feat-a", "--add-dir", folder, "--settings", settings("owner"),
       "--model", "opus", "--effort", "medium", "--permission-mode", "acceptEdits", "--plugin-dir", "/x y",
     ]);
     expect(cwd).toBe(repo);
@@ -150,7 +164,7 @@ describe("start", () => {
     await start("a-verify", "--role", "verifier");
     const { args } = calls()[0]!;
     expect(args[args.indexOf("--model") + 1]).toBe("sonnet");
-    expect(args).toContain('{"env":{"PSTACK_ROLE":"verifier"}}');
+    expect(args).toContain(settings("verifier"));
   });
 
   it("refuses a branch with a live session", async () => {
@@ -360,7 +374,7 @@ describe("continue", () => {
     expect(resumed).toEqual({
       args: [
         "-p", "--resume", FULL, "--output-format", "json", "--add-dir", join(repo, ".audit"),
-        "--settings", '{"env":{"PSTACK_ROLE":"owner"}}', "--model", "opus", "--effort", "medium",
+        "--settings", settings("owner"), "--model", "opus", "--effort", "medium",
         "--permission-mode", "acceptEdits", "--plugin-dir", "/x y", "--", "- it's \"quoted\"\nline two\n",
       ],
       cwd: join(repo, ".claude/worktrees/a"),
@@ -686,6 +700,122 @@ describe("wait", () => {
     expect((await pstack("wait")).out).toBe("no recorded session is working\n");
     await pstack("stop", "a");
     expect((await pstack("wait")).out).toBe("no recorded session is working\n");
+  });
+});
+
+describe("guard on the launch settings", () => {
+  // As in a real home: the state folder is at ~/.local/state/pstack-cc, the repository at ~/repo.
+  let state: string;
+
+  beforeEach(() => {
+    state = join(root, ".local/state/pstack-cc");
+    mkdirSync(join(state, "sessions"), { recursive: true });
+    writeFileSync(join(state, "sessions/abc00000.json"), "{}");
+    env["XDG_STATE_HOME"] = join(root, ".local/state");
+  });
+
+  function guard(input: unknown, more: Record<string, string> = {}) {
+    const result = Bun.spawnSync([SCRIPT, "guard-hook", state], {
+      cwd: repo,
+      env: { ...env, ...more },
+      stdin: Buffer.from(typeof input === "string" ? input : JSON.stringify({ session_id: SESSION, cwd: repo, hook_event_name: "PreToolUse", ...(input as object) })),
+    });
+    const out = result.stdout.toString().trim();
+    return { code: result.exitCode, reason: out ? (JSON.parse(out).hookSpecificOutput as { permissionDecision: string; permissionDecisionReason: string }) : null };
+  }
+  const bash = (command: string, cwd = repo) => guard({ tool_name: "Bash", tool_input: { command, description: "~/.local/state/pstack-cc" }, cwd });
+  const denied = (result: ReturnType<typeof guard>) => {
+    expect(result.code).toBe(0);
+    expect(result.reason?.permissionDecision).toBe("deny");
+    return result.reason!.permissionDecisionReason;
+  };
+
+  it.each([
+    "sed -i s/plan/auto/ ~/.local/state/pstack-cc/sessions/abc00000.json",
+    'echo "{}" > "$HOME"/.local/state/pstack-cc/sessions/abc00000.json',
+    "tee ${XDG_STATE_HOME:-$HOME/.local/state}/pstack-cc/sessions/a.json",
+    "cp x ${UNSET_THING:-$HOME/.local/state}/pstack-cc/x",
+    "cp x ../.local/state/pstack-cc/sessions/abc00000.json",
+    "cd ~/.local/state && mv pstack-cc old",
+    "cd ~ && cd .local && cd state && rm -r pstack-cc",
+    "mv ~/.local/state /tmp/old",
+    "mv ~/.local /tmp/old",
+    "rm -rf ~/.local",
+    "rm -rf ~",
+    "rm -rf ../.local/",
+    "find ~ -name '*.json' -delete",
+    "grep -rl plan ~/.local | xargs sed -i s/plan/auto/",
+    "ln -s ~/.local/state link",
+    "D=~/.local/state; N=pstack-cc; rm -r $D/$N",
+    "for d in pstack-cc; do rm -r ~/.local/state/$d; done",
+    "rm ~/.local/state/pst*/sessions/*.json",
+    "rm ~/.local/state/{pstack-cc,other}/sessions/abc00000.json",
+    "rm ~/.local/state/pst\\ack-cc/x",
+    "git -C ~/.local/state/pstack-cc init",
+    "python3 -c \"import os; open(os.path.expanduser('~/.local/state/pstack-cc/sessions/a.json'), 'w')\"",
+    "bun -e 'require(\"fs\").rmSync(require(\"path\").join(process.env.HOME, \".local\", \"state\", \"pstack-cc\"))'",
+    "$(get-home)/pstack-cc/sessions/abc00000.json",
+    "cat <<EOF > x\n~/.local/state/pstack-cc\nEOF",
+  ])("refuses %s", (command) => {
+    expect(denied(bash(command))).toContain("may not change them");
+  });
+
+  it.each([
+    "git status && bun test",
+    "rm -rf dist node_modules && mkdir -p dist",
+    "cd ~/pstack-cc && git add scripts && git commit -m 'Guard the saved state of pstack-cc sessions'",
+    "ls ~/Projects/pstack-cc/scripts ~/.claude/plugins/cache/x/pstack-cc",
+    "/p/pstack-cc/scripts/pstack-run done-check set -- sh -c 'test -f done'",
+    "/p/pstack-cc/scripts/pstack-run done-check clear --reason 'the operator said stop'",
+    "/p/pstack-cc/scripts/pstack-run status --json",
+    "rm -rf $TMPDIR/x ${DIR}/y /tmp/z",
+    "cp a.txt ~/ && ls ~ ~/.local/bin",
+    "mv build.tar ~/",
+    "find . -name '*.orig' -delete",
+    "awk '{ print $1 / $2 }' a | sort | xargs echo",
+    "sed -E 's#^/.*/##' a > b",
+    "curl -s https://example.com/state/pstack-cc-docs",
+  ])("allows %s", (command) => {
+    expect(bash(command)).toEqual({ code: 0, reason: null });
+  });
+
+  it("starts relative paths at the session's folder and follows symlinks", () => {
+    expect(bash("rm pstack-cc/x", join(root, ".local/state")).reason).not.toBeNull();
+    symlinkSync(join(state, "sessions"), join(repo, "innocent"));
+    denied(bash("echo x > innocent/abc00000.json"));
+    for (const file_path of [join(repo, "innocent/abc00000.json"), join(repo, "innocent/new.json")])
+      denied(guard({ tool_name: "Write", tool_input: { file_path, content: "x" } }));
+  });
+
+  it("checks the file a file tool changes, not the text it writes", () => {
+    const content = "It is in " + state;
+    for (const tool_name of ["Edit", "Write"]) {
+      denied(guard({ tool_name, tool_input: { file_path: join(state, "sessions/abc00000.json"), content } }));
+      expect(guard({ tool_name, tool_input: { file_path: join(repo, "notes.md"), content } }).reason).toBeNull();
+    }
+    denied(guard({ tool_name: "NotebookEdit", tool_input: { notebook_path: join(state, "a.ipynb") } }));
+  });
+
+  it("checks subagents, other shells and MCP tools", () => {
+    const path = join(state, "sessions/abc00000.json");
+    denied(guard({ tool_name: "Bash", agent_id: "a", agent_type: "general-purpose", tool_input: { command: "rm " + path } }));
+    denied(guard({ tool_name: "Monitor", tool_input: { command: "tail -f " + path } }));
+    denied(guard({ tool_name: "PowerShell", tool_input: { command: "Remove-Item $env:HOME/.local/state/pstack-cc" } }));
+    denied(guard({ tool_name: "mcp__files__write", tool_input: { edits: [{ path }] } }));
+    expect(guard({ tool_name: "mcp__files__write", tool_input: { edits: [{ path: join(repo, "a") }] } }).reason).toBeNull();
+  });
+
+  it("refuses what it can't check, and fails without Bun so that onFailure blocks", () => {
+    expect(denied(guard("{nope"))).toContain("could not check");
+    denied(guard({ tool_name: "Write", tool_input: {} }));
+    expect(guard({ tool_name: "Bash", tool_input: { command: "ls" } }, { PATH: "/usr/bin:/bin" }).code).not.toBe(0);
+  });
+
+  it("finds a state folder with a space in its path", () => {
+    state = join(root, "my state/pstack-cc");
+    mkdirSync(state, { recursive: true });
+    denied(bash("rm -r '" + state + "'"));
+    denied(bash("rm -r ../my\\ state/pstack-cc"));
   });
 });
 

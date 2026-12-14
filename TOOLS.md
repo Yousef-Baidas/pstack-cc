@@ -2,10 +2,11 @@
 
 The free tools pstack-cc uses, what needs each one, and its license. **pstack-cc installs none of them; the operator does.**
 
-Four places fetch or install something when they run, so know about them first:
+Five places install something, or tell the agent to, so know about them first:
 
-- `skills/poteto-mode/scripts/bootstrap.ts` runs `bun install --frozen-lockfile` inside its own folder on the first `watch-pr` run.
+- `skills/poteto-mode/scripts/bootstrap.ts` runs `bun install --frozen-lockfile` inside its own folder on the first `watch-pr` run, and again whenever `package.json` or `bun.lock` changes.
 - `skills/statechart/scripts/run.ts` and `lean/run.ts` ask mise to install TLC, Java or Lean when they can't find them.
+- `skills/statechart/references/render.md` tells the agent to install `pele@1.9.0` from npm, once, outside the repo.
 - The `statechart` render tests run `npm install` into `~/.cache/statechart`.
 - `skills/make-bot-ui/SKILL.md` tells the agent to run Tailscale's install script with `sudo`. The operator should do that step.
 
@@ -15,11 +16,25 @@ Four places fetch or install something when they run, so know about them first:
 
 | Tool | Needed by | Required? | Version | License |
 | --- | --- | --- | --- | --- |
-| git | `watch-pr`, `worktree-audit.sh`; playbooks Autopilot-full, Autopilot-stack, Hillclimb, Opening a PR, Session pickup, Shipping, Worktree cleanup; skills `arena`, `automate-me`, `interrogate`, `recall` | Required | none pinned | [GPL-2.0-only](https://github.com/git/git/blob/master/COPYING) |
-| GitHub CLI (`gh`) | `watch-pr`; playbooks Autopilot-full, Babysit, Opening a PR, Shipping; skill `recall` | Required | none pinned | [MIT](https://github.com/cli/cli/blob/trunk/LICENSE) |
+| git | see the list below | Required | none pinned | [GPL-2.0-only](https://github.com/git/git/blob/master/COPYING) |
+| GitHub CLI (`gh`) | see the list below | Required | none pinned | [MIT](https://github.com/cli/cli/blob/trunk/LICENSE) |
 | GitHub CLI (`gh`) | `worktree-audit.sh` | Optional: without it the PR column is empty | none pinned | as above |
 | jq | `worktree-audit.sh` | Required for the PR column | none pinned | [MIT](https://github.com/jqlang/jq/blob/master/COPYING), with some bundled code under other permissive terms |
 | ripgrep (`rg`) | `worktree-audit.sh` | Required for the last-chat column | none pinned | [MIT OR Unlicense](https://github.com/BurntSushi/ripgrep/blob/master/COPYING) |
+
+Many of these never name the command; they say "commit", "diff against main" or "read the PR".
+
+- **git and `gh`**
+  - Scripts: `watch-pr`.
+  - Playbooks: Authoring a skill, Autopilot-full, Autopilot-stack, Babysit, Bug fix, Feature, Hillclimb, Opening a PR, Perf issue, Refactoring, Shipping, Visual parity.
+  - Skills: `automate-me`, `blast-radius`, `correct`, `interrogate`, `maintain-verification-skill`, `recall`, `why`.
+  - Automations: benny, to check for existing fixes and open draft PRs.
+- **git only**
+  - Scripts: `worktree-audit.sh` (`gh` is optional there).
+  - Playbooks: Autonomous run, Pause safely, Session pickup, Worktree cleanup.
+  - Skills: `arena`, `create-formal-verification-skill`, `deslop`, `figure-it-out`, `maintain-formal-verification-skill`, `no-comments` with the `comment-sicko` agent, `no-prose`, `swarm` when it checks commits.
+- **`gh` only**
+  - Skills: `ketchup` and `ketchup-video`, to check PR and CI state.
 
 `worktree-audit.sh` does not stop when `gh`, `jq` or `rg` is missing. It leaves the column blank, so an open PR no longer holds its worktree back, and one with a recent chat can be marked `safe`. Install all three before you trust its buckets.
 
@@ -69,7 +84,7 @@ Four places fetch or install something when they run, so know about them first:
 | Java | runs TLC | Required for TLA+ | Temurin 25 through mise; 11 or later with `TLA2TOOLS` | [GPL-2.0-only WITH Classpath-exception-2.0](https://github.com/adoptium/jdk25u/blob/master/LICENSE) |
 | Lean 4, with Lake | `statechart` on `.lean` files | Required for Lean | exactly v4.34.1 | [Apache-2.0](https://github.com/leanprover/lean4/blob/v4.34.1/LICENSE) |
 | mise | `statechart`, to find or install the three above | Optional if you set `TLA2TOOLS` and have Java, and have Lean on `PATH` or in `LEAN_SYSROOT` | none pinned | [MIT](https://github.com/jdx/mise/blob/main/LICENSE) |
-| elan | another way to install Lean, named in `statechart`'s error message | Optional | none pinned | [Apache-2.0](https://github.com/leanprover/elan/blob/master/LICENSE) |
+| elan | another way to install Lean, named in `statechart`'s error message | Optional | none pinned | [MIT OR Apache-2.0](https://github.com/leanprover/elan/blob/master/Cargo.toml) |
 
 `create-formal-verification-skill` and `maintain-formal-verification-skill` pin no tool. They use whichever checker suits the repo.
 

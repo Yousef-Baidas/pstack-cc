@@ -46,7 +46,13 @@ two steps:
 
 new here? the [pstack guide](./docs/guide/README.md) walks you through a first real task, from setup and prompting through verification and overnight runs. stuck, or unsure which skill fits? ask [`/pstack-cc:poteto-help`](./skills/poteto-help/SKILL.md).
 
-that's it. the other skills are situational, and the mode skill uses them for you as needed. out of the box, the budget is medium: code delegates (feature, refactoring, bug fix, perf, hillclimb), prose, and judgment go to opus at medium. design and formal proofs go to opus at high, read-only readers to sonnet at low, and swarm workers to sonnet at medium. the default panel is opus and sonnet, both at high. no role runs above xhigh, and fable runs only when you name it or after two opus runs of the same brief fail their check. [`/pstack-cc:setup-pstack`](./skills/setup-pstack/SKILL.md) changes any of it.
+that's it. the other skills are situational, and the mode skill uses them for you as needed. out of the box, the budget is medium: code delegates (feature, refactoring, bug fix, perf, hillclimb), prose, and judgment go to opus at medium. `architect`, `blast-radius`, multi-phase plans, `figure-it-out` framing, and formal verification go to opus at high, read-only readers to sonnet at low, and swarm workers to sonnet at medium. the default panel is opus and sonnet, both at high. no role runs above high, and fable runs only when you name it or after two opus runs of the same brief fail their check. [`/pstack-cc:setup-pstack`](./skills/setup-pstack/SKILL.md) changes any of it.
+
+higher effort is not better by default. use high only for review, security, and design. the `large` budget turns opus medium into opus high and leaves high where it is.
+
+these settings apply to the subagents pstack starts. when you run a skill such as `architect` yourself, the work in your chat uses the session's own model and effort, so set those before you start.
+
+fast mode is set per session with `/fast`, not per subagent, so the models file leaves it out.
 
 ## usage
 
@@ -164,10 +170,10 @@ the skill stays in the chat after you type it once, so follow-ups need no comman
 | [`/pstack-cc:statechart`](./skills/statechart/SKILL.md) | someone who owns the behavior or proof needs to see it, not read a spec. checks a tla+ model or a lean 4 proof, draws it as mermaid, marks each rule break or unproven gap, and gives the shortest path to each one. |
 | [`/pstack-cc:unslop`](./skills/unslop/SKILL.md) | you're cleaning up writing. removes AI tells. |
 | [`/pstack-cc:bro`](./skills/bro/SKILL.md) | you want the last message restated in plain human language, no jargon. |
-| `/pstack-cc:deslop` | you want ai slop stripped from a diff before you commit: narrating comments, needless guards, odd casts, deep nesting. not in this version yet. |
-| `/pstack-cc:control-ui` | you want the agent to drive and inspect a web, ide, or electron ui. not in this version yet. |
-| `/pstack-cc:control-cli` | you want the agent to drive a cli or tui. not in this version yet. |
-| `/pstack-cc:create-skill` | you want to write or edit a skill. not in this version yet. |
+| [`/pstack-cc:deslop`](./skills/deslop/SKILL.md) | you want ai slop stripped from a diff before you commit: narrating comments, needless guards, odd casts, deep nesting. |
+| [`/pstack-cc:control-ui`](./skills/control-ui/SKILL.md) | you want the agent to drive and inspect a web, ide, or electron ui. |
+| [`/pstack-cc:control-cli`](./skills/control-cli/SKILL.md) | you want the agent to drive a cli or tui. |
+| [`/pstack-cc:create-skill`](./skills/create-skill/SKILL.md) | you want to write or edit a skill. |
 | [`/pstack-cc:technical-writing`](./skills/technical-writing/SKILL.md) | layered doc standard (Diátaxis + Google developer style + STE + Global English) for docs, RFCs, readmes, PR descriptions, commit messages. |
 
 </details>

@@ -2,7 +2,7 @@
 
 pstack-cc is a Claude Code port of [pstack](https://github.com/cursor/plugins/tree/main/pstack), [Lauren Tan](https://x.com/poteto)'s agent workflow plugin. It keeps Lauren's skills, playbooks, principles, and agents, and runs them on Claude Code features and Claude models. [UPSTREAM.md](./UPSTREAM.md) records the version it was ported from.
 
-Lauren wrote pstack. The quote below is Lauren's introduction to it, unchanged, and the rest of this page is adapted from Lauren's readme. Wherever it says "i", that's Lauren, not the port's author.
+Lauren wrote pstack. The quote below is Lauren's introduction to it, unchanged, and the rest of this page is adapted from Lauren's readme. Wherever it says "i", that's Lauren, not the port's author, and Lauren is talking about the original pstack. The commands are written the way you type them here.
 
 ## lauren's introduction to pstack
 
@@ -117,9 +117,9 @@ the full rules and playbooks live in [`skills/poteto-mode/SKILL.md`](./skills/po
 the skill stays in the chat after you type it once, so follow-ups need no command. type it again when you start a new task, or if a long chat stops following it. to have it on from the first message, pick one:
 
 - for one session, run `claude --agent pstack-cc:poteto-agent`. it runs on opus.
-- for every new session, turn on the plugin's `router` option. run `/plugin configure pstack-cc@pstack-cc`, turn on **Keep poteto-mode on**, and start a new session. it keeps the session's own model. the option is off by default, because installing pstack-cc changes nothing on its own.
+- for every new session, turn on the plugin's `router` option. run `/plugin configure pstack-cc@pstack-cc`, turn on **Keep poteto-mode on**, and start a new session. it keeps the session's own model. every new session then spends tokens reading the poteto-mode skill, even for a small question. the option is off by default, because installing pstack-cc changes nothing on its own.
 
-[`/pstack-cc:poteto-mode`](./skills/poteto-mode/SKILL.md) works extremely well with claude code's `/loop` command. you can make claude code work for many hours without sacrificing rigor. send the task, type `/bg`, and it keeps working after you close the terminal. [run work while you sleep](./docs/guide/07-overnight.md) says what to set up before you leave.
+for a long run, [`/pstack-cc:poteto-mode`](./skills/poteto-mode/SKILL.md) uses claude code's `/loop` command. send the task, type `/bg`, and the session keeps working after you close the terminal. pstack-cc's full background `/loop` run hasn't been tested live yet. [run work while you sleep](./docs/guide/07-overnight.md) says what to set up before you leave.
 
 ## skills
 
@@ -278,7 +278,7 @@ twenty-four short skills, one principle each. `poteto-mode` indexes them inline 
 
 ## why are there no planning skills?
 
-claude code already has a plan mode (`/plan`), and it works alongside pstack. but personally, i don't believe in planning. the best spec is code. if you do want to make a plan, [`/pstack-cc:poteto-mode`](./skills/poteto-mode/SKILL.md) covers it, but it's not a default.
+claude code has its own plan mode (`/plan`), which you can use with pstack-cc. but personally, i don't believe in planning. the best spec is code. if you do want to make a plan, [`/pstack-cc:poteto-mode`](./skills/poteto-mode/SKILL.md) covers it, but it's not a default.
 
 ## make it yours
 
@@ -292,7 +292,7 @@ when a default changes, a rule written before the change still pins the old defa
 
 ## automations
 
-pstack also ships a dormant [benny automation pack](./automations/benny/). benny triages slack issue reports, then reproduces and fixes confirmed bugs with real ui evidence. slack can't start claude code, so benny polls your channel, from background sessions running `/loop` or from your own scheduler. the background form hasn't been tested live yet. the second role runs your app and its own edits on your machine as you. a sandbox is on by default, but a vm, a container, or a separate user account is safer. benny opens draft prs only. [its readme](./automations/benny/README.md) has the rest. its files are not registered as slash skills. to set it up, open claude code in the target repo and point it at [`FOR_AGENTS.md`](./automations/benny/FOR_AGENTS.md).
+pstack also ships a dormant [benny automation pack](./automations/benny/). benny triages slack issue reports, then reproduces and fixes confirmed bugs with real ui evidence. slack can't start claude code, so benny polls your channel, from background sessions running `/loop` or from your own scheduler. the background form hasn't been tested live yet. the second role runs your app and its own edits on your machine as you, and anyone who can post in the channel can trigger it. a sandbox is on by default, but a vm, a container, or a separate user account is safer. benny opens draft prs only. [its readme](./automations/benny/README.md) has the rest. its files are not registered as slash skills. to set it up, open claude code in the target repo and point it at [`FOR_AGENTS.md`](./automations/benny/FOR_AGENTS.md).
 
 ## license
 

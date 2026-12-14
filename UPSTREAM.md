@@ -21,9 +21,24 @@ pstack-cc is a port of [pstack](https://github.com/cursor/plugins/tree/main/psta
 | `LICENSE` (first notice) | `pstack/LICENSE` |
 | `NOTICES` (license text) | `cursor-team-kit/LICENSE` |
 
-Everything else was written for pstack-cc. That includes `skills/create-skill/`, which has no upstream source.
+Everything else was written for pstack-cc. That includes `skills/create-skill/`, `hooks/` and `scripts/`, which have no upstream source, and the new files inside ported folders that the next section lists.
 
 One upstream file is left out on purpose: `docs/harness/claude-code.md`, the adapter that maps Cursor names to Claude Code. pstack-cc writes the Claude Code names into the skills and docs instead, so the line that tells a skill to read the adapter is gone too.
+
+## Where the port diverges most
+
+Most ported files differ from upstream only in names and models. These were rewritten or extended to run on Claude Code, so expect conflicts here. Keep pstack-cc's mechanism and carry over what the upstream change is for.
+
+| File | What pstack-cc has instead |
+| --- | --- |
+| `skills/poteto-mode/playbooks/autonomous-run.md`, `autopilot-full.md`, `autopilot-stack.md`, `shipping.md` | Background sessions for the root, owners and verifiers, started and tracked with `scripts/pstack-run`; a done check; `/loop` prompts that name a file by path |
+| `skills/poteto-mode/playbooks/pause-safely.md`, `session-pickup.md` | Steps to pause and pick up those sessions |
+| `skills/poteto-mode/SKILL.md`, `worker.md` | When to use a background session, where `pstack-run` is, and the model table |
+| `skills/poteto-mode/scripts/worktree-audit.sh` | Reads Claude Code transcripts and marks what it can't read as unknown; `worktree-audit.test.ts` is new |
+| `skills/make-bot-ui/SKILL.md` | A local server that starts one `claude -p` run for each click, in place of the webhook; `template/` is new |
+| `automations/benny/` | Polling wakes in place of Slack triggers. `agents/`, `scripts/`, `references/wakes.md`, `templates/start.example.sh` and the two `templates/*.settings.example.json` files are new; setup and both operational skills changed most |
+| `.claude-plugin/plugin.json` | The `router` option, which `hooks/session-start.sh` reads |
+| `README.md`, `docs/guide/07-overnight.md`, `skills/poteto-help/` | How to keep poteto-mode on and leave a run in the background |
 
 ## Get the upstream source
 
@@ -86,7 +101,7 @@ git diff --no-index /tmp/pstack-upstream/cursor-team-kit/skills/control-cli skil
    ```
 
 4. Resolve conflicts, keep the Claude Code names, and delete the adapter line from any new skill. Point new links to `bugbot-triage.md` at `review-bot-triage.md`. Copy any change to `pstack/LICENSE` or `cursor-team-kit/LICENSE` into `LICENSE` or `NOTICES`.
-5. Run `claude plugin validate .`.
+5. Run `claude plugin validate .`, `scripts/check-no-cursor-terms --strict`, `bun test scripts/pstack-run.test.ts` and `bun test automations/benny/scripts`.
 6. Replace the commit and version at the top of this file, and the commit in its commands, with the new ones. This prints the commit:
 
    ```sh

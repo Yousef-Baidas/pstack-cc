@@ -28,7 +28,7 @@ In `bot.mjs`:
 - `actions`: each action and its fields. A field is a list of values, a pattern, or a maximum length for free text. Prefer the first two. Keep the list small, and keep `ping`.
 - `prompt`: name each action and its fields exactly as in `actions`, and say what to do for each. If there is nothing to report, reply with nothing.
 - `cwd`: the folder the bot works in. The file tools stay inside it. Whatever is in it can end up in a reply on the page, so keep secrets out of it.
-- `tools` and `allowedTools`: the smallest set that does the actions. `tools` is all a run has; `allowedTools` is what it may use without asking. Nobody can answer a prompt, so the rest is denied, `Write` included when only `Edit` is listed. For shell commands add `Bash` to `tools` and each command to `allowedTools`, such as `Bash(git log *)`. A shell command is not held inside `cwd`. Never add a permission bypass.
+- `tools` and `allowedTools`: the smallest set that does the actions. `tools` is all a run has; `allowedTools` is what it may use without asking. Nobody can answer a prompt, so the rest is denied, `Write` included when only `Edit` is listed. For shell commands add `Bash` to `tools` and each command to `allowedTools`, written out in full, such as `Bash(npm test)`. The server refuses a `*` there, because it also allows flags that write files: `git log --output=<path>` does. A shell command is not held inside `cwd`. Never add a permission bypass.
 - `memory`: `false` starts every click fresh. Set `true` only when the bot needs earlier clicks: each run then resumes the same conversation, and free text from one click stays in view of the next.
 - `queue` and `minutes`: how many clicks may wait, and when a run is stopped.
 
@@ -53,7 +53,7 @@ A server you start from this session stops with it. To keep the page up, give th
 
 ## Failed clicks
 
-Every accepted click is in `clicks.json`, next to the server, until a run has handled it. A click whose run failed, timed out or was cut off by a restart stays there with its error, and the next run gets it as `earlier`. That happens once; after a second failure it is the user's to look at. The page shows how many there are. To drop them, stop the server and remove them from `clicks`.
+Every accepted click is in `clicks.json`, next to the server, until a run has handled it. A click whose run failed, timed out or was cut off by a restart stays there with its error, and the next run gets it as `earlier`. A click gets two runs at most; after that it is the user's to look at. The page shows how many there are. To drop them, stop the server and remove them from `clicks`.
 
 ## Put the page on the tailnet
 
@@ -64,6 +64,8 @@ Run `tailscale status`. If it shows an online node, set `tailnet: true` and rest
 - `http://<hostname>.<tailnet>.ts.net:<port>`
 - `http://<100.x.x.x>:<port>`
 
+Give the URLs as printed: the server refuses the short name `http://<hostname>:<port>` as an unknown host.
+
 Probe `http://<100.x.x.x>:<port>/` and expect HTTP 200. If that works here but not from another device, a firewall or the tailnet's access rules block the port; tell the user.
 
 Use HTTP. Do not add HTTPS unless the user asks. Never use `tailscale funnel`: it puts the page on the public internet.
@@ -73,8 +75,8 @@ There is no login on the page. Everyone whose device can reach this computer on 
 If Tailscale is missing or logged out, the page still works on this computer. Installing it and logging in is the user's step. Never run an installer, `sudo` or `tailscale up` yourself, and do not ask for Tailscale credentials. Tell the user to:
 
 1. Install the official client from https://tailscale.com/download or the system's package manager, and start its service.
-2. Run `sudo tailscale up --hostname=<short-name> --accept-dns=false` and approve the login URL it prints.
-3. For an open-source control server instead of Tailscale's own, run [Headscale](https://headscale.net) and add `--login-server <headscale-url>` to that command. The client is the same.
+2. Run `sudo tailscale up --hostname=<short-name> --accept-dns=false` and approve the login URL it prints. If the URL expires, run the command again for a new one.
+3. For an open-source control server instead of Tailscale's own, run [Headscale](https://headscale.net) and add `--login-server <headscale-url>` to that command. The client is the same, but the page it opens shows a `headscale auth register` command with an auth ID, and the node joins once that is run on the Headscale server.
 
 Then check `tailscale status` and `tailscale ip -4`, and go on from the top of this section.
 

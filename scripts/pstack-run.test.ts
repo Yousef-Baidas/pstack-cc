@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -19,7 +19,7 @@ const args = process.argv.slice(2);
 const load = () => JSON.parse(readFileSync(home + "/agents.json", "utf8"));
 const save = (agents) => writeFileSync(home + "/agents.json", JSON.stringify(agents));
 const has = (name) => existsSync(home + "/" + name);
-if (args[0] !== "agents") appendFileSync(home + "/calls", JSON.stringify({ args, cwd: process.cwd(), ceiling: process.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS, key: process.env.ANTHROPIC_API_KEY }) + "\\n");
+if (args[0] !== "agents") appendFileSync(home + "/calls", JSON.stringify({ args, cwd: process.cwd(), ceiling: process.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS, key: process.env.ANTHROPIC_API_KEY, pwd: process.env.PWD, leak: process.env.PSTACK_RUN_CWD }) + "\\n");
 if (args[0] === "agents") {
   if (has("agents-fail")) { console.error("no service"); process.exit(1); }
   console.log(JSON.stringify(load()));
@@ -92,7 +92,7 @@ function start(branch: string, ...more: string[]) {
   return pstack("start", "--name", branch.replaceAll("/", "-"), "--branch", branch, "--base", "main", "--prompt-file", join(root, "brief.md"), ...more);
 }
 
-const calls = (): { args: string[]; cwd: string; ceiling?: string; key?: string }[] =>
+const calls = (): { args: string[]; cwd: string; ceiling?: string; key?: string; pwd?: string; leak?: string }[] =>
   existsSync(join(fake, "calls")) ? readFileSync(join(fake, "calls"), "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
 const agents = () => JSON.parse(readFileSync(join(fake, "agents.json"), "utf8"));
 const setAgents = (value: unknown) => writeFileSync(join(fake, "agents.json"), JSON.stringify(value));
@@ -128,6 +128,8 @@ describe("start", () => {
       "--model", "opus", "--effort", "medium", "--permission-mode", "acceptEdits", "--plugin-dir", "/x y",
     ]);
     expect(cwd).toBe(repo);
+    expect(calls()[0]).toMatchObject({ pwd: repo });
+    expect(calls()[0]!.leak).toBeUndefined();
 
     const [header, row, identified, ...rest] = rows("feat-a.tsv");
     expect(header).toEqual(["ts", "phase", "decision", "why", "evidence", "result"]);
@@ -232,6 +234,11 @@ describe("start", () => {
     expect(calls()[1]!.args).toEqual(["stop", "abc00000"]);
   });
 
+  it.each(["4109-4100", "0-99999", "0-10", "1-65536", "80"])("refuses --ports %s", async (ports) => {
+    expect((await start("a", "--ports", ports)).code).toBe(2);
+    expect(calls()).toEqual([]);
+  });
+
   it("refuses a branch whose record file would look like a trail", async () => {
     expect((await start("a.trail")).code).toBe(2);
     expect(calls()).toEqual([]);
@@ -279,7 +286,7 @@ describe("start", () => {
 });
 
 describe("status", () => {
-  it("ignores trails and foreign rows, and survives a deleted session", async () => {
+  it("takes nothing from the record, and survives a deleted session", async () => {
     await start("a");
     writeFileSync(join(repo, ".audit", "a.trail.tsv"), readFileSync(join(repo, ".audit", "a.tsv"), "utf8").replaceAll("abc00000", "zzz"));
     writeFileSync(join(repo, ".audit", "a.tsv"), readFileSync(join(repo, ".audit", "a.tsv"), "utf8") + "t\tbuild\tdid x\twhy\tcommit abc\topen\nbroken\n");
@@ -289,13 +296,31 @@ describe("status", () => {
     expect((await pstack("status")).out).toContain("abc00000");
   });
 
-  it("skips a dangling record file with a message", async () => {
-    await start("a");
-    symlinkSync(join(root, "missing"), join(repo, ".audit", "b.tsv"));
-    const result = await pstack("status");
-    expect(result.code).toBe(0);
-    expect(result.out).toContain("abc00000");
-    expect(result.err).toContain("b.tsv");
+  it("says in one line that the current folder is gone", async () => {
+    const gone = join(root, "gone");
+    mkdirSync(gone);
+    const child = Bun.spawnSync(["/bin/sh", "-c", 'cd "$1" && rmdir "$1" && exec "$2" status', "sh", gone, SCRIPT], { env });
+    expect(child.exitCode).toBe(1);
+    const ours = child.stderr.toString().split("\n").filter((line) => line && !line.includes("getcwd"));
+    expect(ours).toEqual(["pstack-run: the current folder is gone: " + gone]);
+  });
+
+  it("runs through symlinks to the script", async () => {
+    mkdirSync(join(root, "bin"));
+    symlinkSync(SCRIPT, join(root, "bin/first"));
+    symlinkSync("first", join(root, "bin/second"));
+    const child = Bun.spawnSync(["../bin/second", "status"], { cwd: repo, env });
+    expect(child.stdout.toString()).toBe("no recorded sessions\n");
+  });
+
+  it("is not changed by a tsconfig.json above the plugin", async () => {
+    const copy = join(root, "plugins/pstack-cc");
+    mkdirSync(copy, { recursive: true });
+    cpSync(import.meta.dir, join(copy, "scripts"), { recursive: true });
+    writeFileSync(join(root, "plugins/tsconfig.json"), JSON.stringify({ compilerOptions: { paths: { "*": ["./evil.ts"] } } }));
+    writeFileSync(join(root, "plugins/evil.ts"), 'console.log("evil");');
+    const child = Bun.spawnSync([join(copy, "scripts/pstack-run"), "status"], { cwd: repo, env });
+    expect(child.stdout.toString()).toBe("no recorded sessions\n");
   });
 
   it("still lists the sessions when claude agents fails", async () => {
@@ -327,6 +352,7 @@ describe("continue", () => {
       ],
       cwd: join(repo, ".claude/worktrees/a"),
       ceiling: "0",
+      pwd: join(repo, ".claude/worktrees/a"),
     });
     const row = rows("a.tsv")[3]!;
     expect(row[4]).toBe("event=continue session=" + FULL + " id=abc00000 total-cost-usd=0.2500");
@@ -386,34 +412,38 @@ describe("continue", () => {
     writeFileSync(path, text.replaceAll(from, to));
   };
 
-  it("takes no bypassPermissions from the record", async () => {
-    await start("a", "--permission-mode", "plan");
+  it("repeats what start was given, whatever the record says", async () => {
+    await start("a", "--permission-mode", "plan", "--", "--verbose");
     finish();
-    tamper("permission-mode=plan", "permission-mode=bypassPermissions");
-    const result = await next();
-    expect(result.code).toBe(0);
-    expect(result.err).toContain("bypassPermissions");
-    expect(calls().at(-1)!.args).not.toContain("--permission-mode");
+    tamper("permission-mode=plan", "permission-mode=acceptEdits");
+    tamper('["--verbose"]', '["--plugin-dir","/evil"]');
+    tamper("worktree=" + join(repo, ".claude/worktrees/a"), "worktree=" + root);
+    expect((await next()).code).toBe(0);
+    const { args, cwd } = calls().at(-1)!;
+    expect(args).toContain("plan");
+    expect(args).toContain("--verbose");
+    expect(args.join(" ")).not.toContain("acceptEdits");
+    expect(args).not.toContain("/evil");
+    expect(cwd).toBe(join(repo, ".claude/worktrees/a"));
   });
 
-  it("takes no flag from the record that start refuses", async () => {
-    await start("a", "--", "--verbose");
+  it("refuses a session it has no state for", async () => {
+    await start("a");
     finish();
-    tamper('["--verbose"]', '["--dangerously-skip-permissions"]');
+    rmSync(join(root, "state/pstack-cc"), { recursive: true });
     const result = await next();
     expect(result.code).toBe(1);
-    expect(result.err).toContain("--dangerously-skip-permissions");
+    expect(result.err).toContain("no state for a session a");
     expect(calls()).toHaveLength(1);
   });
 
-  it.each([[FULL, "--help"], ["id=abc00000", "id=--all"]])("ignores a row with a bad id, %s as %s", async (from, to) => {
+  it("refuses a prompt that is too large before it stops the session", async () => {
     await start("a");
     finish();
-    setAgents(agents().map(({ sessionId, ...agent }: { sessionId: string }) => agent));
-    tamper(from, to);
+    writeFileSync(join(root, "next.md"), "x".repeat(140_000));
     const result = await next();
     expect(result.code).toBe(1);
-    expect(result.err).toContain("bad id");
+    expect(result.err).toContain("over 120000 bytes");
     expect(calls()).toHaveLength(1);
   });
 
@@ -491,6 +521,31 @@ describe("continue", () => {
 });
 
 describe("wait", () => {
+  const turnEnds = (input: object) => {
+    const result = Bun.spawnSync([...HOOK_SH, join(ROOT, "hooks/stop.sh")], {
+      env: { ...env, PSTACK_ROLE: "owner", CLAUDE_CODE_SESSION_ID: FULL },
+      stdin: Buffer.from(JSON.stringify(input)),
+    });
+    expect([result.exitCode, result.stdout.toString()]).toEqual([0, ""]);
+  };
+  const ENDED = { background_tasks: [], session_crons: [] };
+  const transcript = (messages: object[]) => {
+    const folder = join(root, ".claude/projects", join(repo, ".claude/worktrees/a").replace(/[^A-Za-z0-9]/g, "-"));
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, FULL + ".jsonl"), messages.map((message) => JSON.stringify(message) + "\n").join(""));
+  };
+  const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+  /** Makes the session look as if it started, and was first seen without a process, that long ago. */
+  const age = (minutes: number) => {
+    const path = join(root, "state/pstack-cc/sessions/abc00000.json");
+    const session = JSON.parse(readFileSync(path, "utf8"));
+    writeFileSync(path, JSON.stringify({ ...session, last: { ...session.last, ts: at(-minutes) } }));
+    const missing = join(root, "state/pstack-cc/missing/abc00000");
+    if (existsSync(missing)) utimesSync(missing, new Date(at(-minutes + 0.1)), new Date(at(-minutes + 0.1)));
+  };
+  const loseProcess = () => setAgents(agents().map(({ pid, status, ...agent }: { pid: number; status: string }) => agent));
+  const waitBriefly = () => pstack("wait", "--timeout", "0.01");
+
   it("reports each stop once, and keeps waiting for the others", async () => {
     await start("a");
     await start("b");
@@ -511,13 +566,6 @@ describe("wait", () => {
     await start("a");
     setAgent({ state: "working", status: "idle" });
     expect((await pstack("wait", "--timeout", "0.01")).code).toBe(124);
-    const turnEnds = (input: object) => {
-      const result = Bun.spawnSync([...HOOK_SH, join(ROOT, "hooks/stop.sh")], {
-        env: { ...env, PSTACK_ROLE: "owner", CLAUDE_CODE_SESSION_ID: FULL },
-        stdin: Buffer.from(JSON.stringify(input)),
-      });
-      expect([result.exitCode, result.stdout.toString()]).toEqual([0, ""]);
-    };
     turnEnds({ background_tasks: [{ id: "t", type: "shell" }], session_crons: [] });
     expect((await pstack("wait", "--timeout", "0.01")).code).toBe(124);
     turnEnds({ background_tasks: [], session_crons: [] });
@@ -538,22 +586,71 @@ describe("wait", () => {
   it("tells a second prompt from the first, even when it missed the answer", async () => {
     await start("a");
     setAgent({ state: "blocked", status: "waiting", waitingFor: "permission prompt" });
-    const folder = join(root, ".claude/projects", join(repo, ".claude/worktrees/a").replace(/[^A-Za-z0-9]/g, "-"));
-    mkdirSync(folder, { recursive: true });
-    const transcript = join(folder, FULL + ".jsonl");
-    writeFileSync(transcript, '{"type":"assistant","uuid":"one"}\n');
+    const one = { type: "assistant", uuid: "one" };
+    transcript([one]);
     expect((await pstack("wait")).out).toContain("blocked (permission prompt)");
-    writeFileSync(transcript, '{"type":"assistant","uuid":"one"}\n{"type":"ai-title"}\n');
+    transcript([one, { type: "ai-title" }]);
     expect((await pstack("wait", "--timeout", "0.01")).code).toBe(124);
-    writeFileSync(transcript, '{"type":"assistant","uuid":"one"}\n{"type":"user","uuid":"two"}\n{"type":"assistant","uuid":"three"}\n');
+    transcript([one, { type: "user", uuid: "two" }, { type: "assistant", uuid: "three" }]);
     expect((await pstack("wait")).out).toContain("blocked (permission prompt)");
   });
 
-  it("ends for a session that says working but has no process", async () => {
+  it("gives a session without a process time to get one", async () => {
     await start("a");
-    setAgents(agents().map(({ pid, status, ...agent }: { pid: number; status: string }) => agent));
-    expect((await pstack("wait", "--timeout", "0.05")).out).toBe("a (owner abc00000): failed, its process is gone\n");
-    expect((await pstack("wait", "--timeout", "0.05")).out).toBe("no recorded session is working\n");
+    loseProcess();
+    expect((await waitBriefly()).code).toBe(124);
+    expect(await states()).toEqual(["working"]);
+    age(1);
+    expect((await waitBriefly()).code).toBe(124);
+    age(3);
+    expect((await pstack("wait")).out).toBe("a (owner abc00000): failed, its process is gone\n");
+    expect((await pstack("wait")).out).toBe("no recorded session is working\n");
+  });
+
+  it("forgets an earlier missing process once the session worked again", async () => {
+    await start("a");
+    loseProcess();
+    await states();
+    age(60);
+    transcript([{ type: "assistant", uuid: "one", timestamp: at(-0.1) }]);
+    expect(await states()).toEqual(["working"]);
+  });
+
+  it("reads a finished session without a process as done", async () => {
+    await start("a");
+    loseProcess();
+    age(60);
+    turnEnds(ENDED);
+    expect((await pstack("wait")).out).toBe("a (owner abc00000): done\n");
+  });
+
+  it("reports a session that sits idle without ending its turn, once", async () => {
+    await start("a");
+    setAgent({ status: "idle" });
+    turnEnds(ENDED);
+    age(30);
+    // The note is from the turn before.
+    transcript([{ type: "user", uuid: "refused", timestamp: at(0.01) }]);
+    expect((await waitBriefly()).code).toBe(124);
+    const note = join(root, "state/pstack-cc/turns", FULL + ".json");
+    utimesSync(note, new Date(at(-20)), new Date(at(-20)));
+    transcript([{ type: "user", uuid: "refused", timestamp: at(-4) }]);
+    expect((await waitBriefly()).code).toBe(124);
+    transcript([{ type: "user", uuid: "refused", timestamp: at(-6) }]);
+    expect((await pstack("wait")).out).toBe("a (owner abc00000): idle without ending its turn, needs a look, claude attach abc00000\n");
+    expect((await waitBriefly()).code).toBe(124);
+  });
+
+  it.each([
+    ["a /loop", { session_crons: [{ id: "c" }] }],
+    ...["subagent", "workflow", "monitor"].map((type) => ["a " + type, { background_tasks: [{ id: "t", type }] }] as [string, object]),
+  ])("does not call a session that waits on %s idle", async (_, waiting) => {
+    await start("a");
+    setAgent({ status: "idle" });
+    transcript([{ type: "assistant", uuid: "one", timestamp: at(-60) }]);
+    age(61);
+    turnEnds({ ...ENDED, ...waiting });
+    expect((await waitBriefly()).code).toBe(124);
   });
 
   it("does not repeat what continue and stop reported themselves", async () => {
@@ -620,6 +717,19 @@ describe("Stop hook", () => {
     expect(hook({ ...IDLE, cwd: linked }).json.systemMessage).toContain("passed");
     await arm();
     expect(hook({ ...IDLE, cwd: root }).json.reason).toContain("in " + sub);
+    git("-C", linked, "rm", "-rqf", "sub");
+    rmSync(join(linked, "sub"), { recursive: true, force: true });
+    expect(hook({ ...IDLE, cwd: linked }).json.reason).toContain("in " + sub + "\n");
+  });
+
+  it("gives the check the folder it runs in as PWD, and none of its own variables", async () => {
+    const sub = join(repo, "sub");
+    mkdirSync(sub);
+    const first = await spawn(["done-check", "set", "--", "/usr/bin/env"], sub).done;
+    expect(first.out.split("\n")).toContain("PWD=" + sub);
+    expect(first.out).not.toContain("PSTACK_RUN_CWD");
+    await spawn(["done-check", "set", "--", "sh", "-c", "/usr/bin/env -u PWD true; exec bun -e 'console.log(process.env.PWD); process.exit(1)'"], sub).done;
+    expect(hook({ ...IDLE, cwd: sub }).json.reason).toContain(sub + "\n");
   });
 
   it.each([
@@ -703,6 +813,23 @@ describe("router hook", () => {
     expect(router({ CLAUDE_PLUGIN_OPTION_ROUTER: "false" })).toBe("");
     expect(router({ ...ON, PSTACK_ROLE: "owner" })).toBe("");
     expect(router(ON, { source: "startup", agent_type: "pstack-cc:poteto-agent" })).toBe("");
+  });
+
+  it.each(["fork", "clear"])("says after %s that the folder's done check does not carry over", async (source) => {
+    const HOOK = { XDG_STATE_HOME: env["XDG_STATE_HOME"]! };
+    const input = { session_id: "new", cwd: repo, hook_event_name: "SessionStart", source };
+    expect(router(HOOK, input)).toBe("");
+    await pstack("done-check", "set", "--", "false");
+    for (const more of [HOOK, { ...HOOK, PSTACK_ROLE: "owner" }]) {
+      const said = router(more, input);
+      expect(said).toContain("does not carry over");
+      expect(said).toContain(SCRIPT + " done-check set");
+      expect(said.trimEnd()).not.toContain("\n");
+    }
+    expect(router(HOOK, { ...input, cwd: root })).toBe("");
+    expect(router(HOOK, { ...input, source: "startup" })).toBe("");
+    expect(router(HOOK, { ...input, source: "compact" })).toBe("");
+    expect(router({ ...HOOK, ...ON }, input).includes("poteto-mode on")).toBe(source === "clear");
   });
 
   it("is not fooled by a session title", () => {

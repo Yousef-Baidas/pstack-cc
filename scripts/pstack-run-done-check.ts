@@ -51,9 +51,14 @@ function parseCheck(text: string): DoneCheck {
   return value;
 }
 
+/** The wrapper changed folder in between, so PWD has to be set again for every child. */
+export function childEnv(cwd: string): Record<string, string | undefined> {
+  return { ...process.env, PWD: cwd };
+}
+
 function findPlace(cwd: string): Place | null {
   try {
-    const git = Bun.spawnSync(["git", "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel", "--show-prefix"], { cwd });
+    const git = Bun.spawnSync(["git", "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel", "--show-prefix"], { cwd, env: childEnv(cwd) });
     const [repo, top, subfolder = ""] = git.stdout.toString().split("\n");
     return git.exitCode === 0 && repo && top ? { repo, top, subfolder } : null;
   } catch {
@@ -61,10 +66,11 @@ function findPlace(cwd: string): Place | null {
   }
 }
 
-/** The session can have moved into a worktree since the check was set, and its work is there. */
+/** The session can have moved into a worktree since the check was set, and its work is there. A worktree without the subfolder can't run the check. */
 function currentFolder(check: DoneCheck, cwd: unknown): string {
   const now = typeof cwd === "string" && check.place ? findPlace(cwd) : null;
-  return now && now.repo === check.place?.repo ? resolve(now.top, check.place.subfolder) : check.cwd;
+  const moved = now && now.repo === check.place?.repo ? resolve(now.top, check.place.subfolder) : check.cwd;
+  return existsSync(moved) ? moved : check.cwd;
 }
 
 async function runCheck(check: DoneCheck): Promise<CheckRun> {
@@ -76,6 +82,7 @@ async function runCheck(check: DoneCheck): Promise<CheckRun> {
   try {
     const child = Bun.spawn([...check.command], {
       cwd: check.cwd,
+      env: childEnv(check.cwd),
       stdio: ["ignore", output, output],
       detached: true,
     });
@@ -150,7 +157,8 @@ function letGo(message: string): void {
   console.log(JSON.stringify({ systemMessage: "pstack-cc: " + message }));
 }
 
-function isWaiting(input: { background_tasks?: unknown; session_crons?: unknown }): boolean {
+/** Whether something in a Stop hook's input will wake the session again. */
+export function isWaiting(input: { background_tasks?: unknown; session_crons?: unknown }): boolean {
   if (Array.isArray(input.session_crons) && input.session_crons.length > 0) return true;
   if (!Array.isArray(input.background_tasks)) return false;
   return input.background_tasks.some(

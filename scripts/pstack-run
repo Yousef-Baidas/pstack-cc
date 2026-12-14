@@ -3,5 +3,13 @@
 # jsconfig.json), and that folder is a project's. So it starts here, and pstack-run.ts goes back.
 PSTACK_RUN_CWD=$PWD
 export PSTACK_RUN_CWD
-CDPATH= cd -- "$(dirname -- "$0")" || exit 1
+self=$0
+while [ -L "$self" ]; do
+	link=$(readlink "$self")
+	case $link in
+	/*) self=$link ;;
+	*) self=$(dirname -- "$self")/$link ;;
+	esac
+done
+CDPATH= cd -- "$(dirname -- "$self")" 2>/dev/null || exit 1
 exec bun --no-env-file --config=/dev/null ./pstack-run.ts "$@"

@@ -212,7 +212,9 @@ pstack-cc/
 
 Checked with Context7 on 2026-12-14. Claude Code (code.claude.com docs): `Stop` hook `decision: block` with `reason` (or exit code 2); `SessionStart` `additionalContext` or plain stdout; plugin hooks in `hooks/hooks.json` with `${CLAUDE_PLUGIN_ROOT}`; `claude -p --output-format json` returns `session_id`; `claude -p --resume <id>`; `claude --agent <name>`; subagent `isolation: worktree`; the Agent tool's `model`, `effort`, `run_in_background` and `isolation`; `/loop <interval> <prompt>` with s, m, h, d; `claude --bg` and `claude --bg --worktree` background sessions under a supervisor, kept running by a pending `/loop` wakeup; `claude --chrome`; the Monitor tool. Also Playwright `chromium.connectOverCDP`, Bun's `$` shell with `.json()`, and Headscale with the standard Tailscale client (`--login-server`).
 
-To confirm during the build: `effort` and background sessions on the installed Claude Code version; the tool licenses other than Headscale's; pele; cursor-team-kit skills beyond the three vendored ones (`verify-this`, `fix-ci`, `review-and-ship`).
+To confirm during the build: `effort` and background sessions on the installed Claude Code version; the tool licenses other than Headscale's; pele.
+
+The skills vendored from cursor-team-kit are `deslop`, `control-ui` and `control-cli`. `verify-this`, `fix-ci` and `review-and-ship` were left out on purpose, because nothing in pstack calls them.
 
 ## Sources
 

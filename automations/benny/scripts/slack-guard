@@ -1,6 +1,10 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S bun --no-env-file --config=/dev/null
+// Those flags matter: bun would otherwise load .env and run bunfig.toml's
+// preload from the current folder, which can hold a pull request's code.
+//
 // PreToolUse hook on benny's Slack posting tools. Lets a call through only when
-// it replies in a thread of the source channel, or goes to the operations channel.
+// it replies in a thread of the source channel, or goes to the operations channel,
+// and notifies nobody but the people it names.
 //
 // slack-guard --source <channel id> --channel-key <name> --thread-key <name> [--operations <channel id>]
 // The two keys are the posting tool's own names for its channel and thread inputs.
@@ -9,6 +13,23 @@ import { parseArgs } from "node:util";
 function block(reason: string): never {
   console.error(`slack-guard: ${reason}. Post nothing.`);
   process.exit(2);
+}
+
+// Walks nested inputs, and block lists sent as a JSON string.
+function check(value: unknown): void {
+  if (typeof value === "string") {
+    if (/<!(channel|here|everyone|subteam)|(?<![\w.])@(channel|here|everyone)\b/i.test(value)) block("the text would notify a whole group");
+    if (/^\s*[[{]/.test(value)) {
+      let parsed: unknown;
+      try { parsed = JSON.parse(value); } catch { return; }
+      check(parsed);
+    }
+  } else if (value && typeof value === "object") {
+    for (const [key, inner] of Object.entries(value)) {
+      if ((/broadcast/i.test(key) && inner && inner !== "false") || inner === "broadcast") block(`${key} would reach the whole channel`);
+      check(inner);
+    }
+  }
 }
 
 try {
@@ -29,8 +50,7 @@ try {
   const input: Record<string, unknown> = JSON.parse(await Bun.stdin.text()).tool_input;
   const channel = input[channelKey];
   const thread = input[threadKey];
-  const broadcast = Object.entries(input).find(([key, value]) => /broadcast/i.test(key) && value && value !== "false");
-  if (broadcast) block(`${broadcast[0]} would show the reply in the channel`);
+  check(input);
   if (channel === source) {
     if (typeof thread !== "string" || !/^\d+\.\d+$/.test(thread)) block("a source channel post needs its thread timestamp");
   } else if (!operations || channel !== operations) {

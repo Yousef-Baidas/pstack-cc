@@ -28,13 +28,17 @@ cd "$repo"
 mkdir -p "$state"
 name=benny-$role
 
-# A second session for the same role would share its worktree.
-running=$(claude agents --json --all | NAME=$name bun -e '
+# One session per role: a second one would share its worktree. Both forms show
+# up here. A scheduler's wake just skips; anyone else is told it failed.
+running=$(claude agents --json --all | NAME=$name REPO=$(pwd -P) bun --no-env-file --config=/dev/null -e '
+  const { NAME, REPO } = process.env;
   const sessions = JSON.parse(await Bun.stdin.text());
-  console.log(sessions.filter((s) => s.name === process.env.NAME && s.pid).map((s) => s.id ?? s.sessionId).join(" "));
+  const mine = sessions.filter((s) => s.pid && s.name === NAME && (s.cwd + "/").startsWith(REPO + "/"));
+  console.log(mine.map((s) => s.id ?? s.sessionId).join(" "));
 ')
 if [[ -n $running ]]; then
   echo "$name is already running: $running" >&2
+  [[ $mode == --once ]] && exit 0
   exit 1
 fi
 
@@ -47,10 +51,6 @@ flags+=(
 prompt="Read $repo/.claude/automations/benny/templates/$role-automation-prompt.md and follow it for one wake. The configuration is $repo/.claude/benny/configuration.yaml."
 
 if [[ $mode == --once ]]; then
-  if command -v flock >/dev/null; then
-    exec 9>"$state/$role.lock"
-    flock -n 9 || { echo "the last $role wake is still running"; exit 0; }
-  fi
   # 0 waits for delegated workers however long they take.
   export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0
   exec claude -p "${flags[@]}" --permission-prompts none --output-format json "$prompt"

@@ -2,6 +2,7 @@
   "enabledMcpjsonServers": [
     "slack"
   ],
+  "disableClaudeAiConnectors": true,
   "permissions": {
     "allow": [
       "Read(/{{REPO}}/.claude/**)",

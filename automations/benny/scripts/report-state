@@ -3,6 +3,8 @@
 #   <state dir>/<stage>/<channel>/<ts>.<attempt>/{notes,done}
 # mkdir is atomic, so two overlapping wakes can't both claim a report.
 #
+# Stages: triage, reproduce, fix, follow-up.
+#
 # report-state <state dir> open   <stage> <minutes> <channel> <ts>...
 # report-state <state dir> claim  <stage> <minutes> <channel> <ts>
 # report-state <state dir> note   <stage> <channel> <ts> <attempt> <text>
@@ -11,12 +13,12 @@
 # report-state <state dir> show   <stage> <channel> <ts>
 #
 # <minutes> is how long a claim lasts after its last note.
-# Exit 0: done as asked. 2: bad call. 3: this report is not yours; stop.
+# Exit 0: done as asked. 2: bad call or unusable state directory. 3: this report is not yours; stop.
 set -euo pipefail
 
 MAX_ATTEMPTS=3
 
-usage() { sed -n '6,11s/^# //p' "$0" >&2; exit 2; }
+usage() { sed -n '8,13s/^# //p' "$0" >&2; exit 2; }
 bad() { echo "report-state: $1" >&2; exit 2; }
 not_yours() { echo "$1" >&2; exit 3; }
 number() { [[ $1 =~ ^[1-9][0-9]*$ ]] || bad "not a whole number above 0: $1"; }
@@ -36,7 +38,7 @@ claimable() {
   latest "$1"
   why=
   if ((n == 0)); then return 0; fi
-  if [[ -f $dir/done ]]; then why="done: $(cut -d' ' -f2- "$dir/done")"
+  if [[ -s $dir/done ]]; then why="done: $(cut -d' ' -f2- "$dir/done")"
   elif live; then why="attempt $n is still running"
   elif ((n >= MAX_ATTEMPTS)); then why="gave up after $n attempts that never finished"
   fi
@@ -47,7 +49,7 @@ claimable() {
 notes() {
   local i
   for ((i = 1; i <= $2; i++)); do
-    [[ ! -f $base/$1.$i/notes ]] || sed "s/^/attempt $i noted: /" "$base/$1.$i/notes"
+    [[ ! -s $base/$1.$i/notes ]] || sed "s/^/attempt $i noted: /" "$base/$1.$i/notes"
   done
 }
 
@@ -55,7 +57,7 @@ notes() {
 state=$1 command=$2 stage=$3
 shift 3
 [[ $state == /* ]] || bad "the state directory must be an absolute path: $state"
-[[ $stage =~ ^(triage|reproduce|fix)$ ]] || bad "unknown stage: $stage"
+[[ $stage =~ ^(triage|reproduce|fix|follow-up)$ ]] || bad "unknown stage: $stage"
 if [[ $command == open || $command == claim ]]; then
   number "$1"
   minutes=$1
@@ -79,9 +81,12 @@ case $command in
     [[ $# -eq 1 ]] || usage
     report "$1"
     claimable "$1" || not_yours "$why"
-    mkdir -p "$base"
+    mkdir -p "$base" || bad "cannot create $base"
     next=$((n + 1))
-    mkdir "$base/$1.$next" 2>/dev/null || not_yours "another wake claimed it first"
+    if ! failure=$(mkdir "$base/$1.$next" 2>&1); then
+      [[ ! -d $base/$1.$next ]] || not_yours "another wake claimed it first"
+      bad "$failure"
+    fi
     echo "attempt $next"
     notes "$1" "$n"
     ;;
@@ -91,12 +96,13 @@ case $command in
     number "$2"
     latest "$1"
     [[ $n -eq $2 ]] || not_yours "attempt $2 is not the newest attempt ($n)"
-    [[ ! -f $dir/done ]] || not_yours "already finished"
+    [[ ! -s $dir/done ]] || not_yours "already finished"
     if [[ $command == note ]]; then
       printf '%s\n' "$3" >>"$dir/notes"
       touch "$dir"
     else
-      printf '%s %s\n' "$(date +%s)" "$3" >"$dir/done"
+      printf '%s %s\n' "$(date +%s)" "$3" >"$dir/done.new"
+      mv "$dir/done.new" "$dir/done"
     fi
     ;;
   list)
@@ -105,7 +111,8 @@ case $command in
     now=$(date +%s)
     for file in "$base"/*/done; do
       [[ -f $file ]] || continue
-      read -r at outcome <"$file"
+      read -r at outcome <"$file" || true
+      [[ $at =~ ^[0-9]+$ ]] || { echo "skipped an unreadable entry: $file" >&2; continue; }
       age=$(((now - at) / 60))
       name=$(basename "$(dirname "$file")")
       if ((age < $1 * 60)); then echo "${name%.*} finished $age minutes ago: $outcome"; fi
@@ -116,7 +123,7 @@ case $command in
     report "$1"
     latest "$1"
     notes "$1" "$n"
-    [[ ! -f $dir/done ]] || echo "finished: $(cut -d' ' -f2- "$dir/done")"
+    [[ ! -s $dir/done ]] || echo "finished: $(cut -d' ' -f2- "$dir/done")"
     ;;
   *) usage ;;
 esac

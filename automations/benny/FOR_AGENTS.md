@@ -15,7 +15,7 @@ i want two claude code automations that work together in one slack issue channel
 
 ### automation 2: reproduce and fix confirmed bugs
 
-- off by default: i want this one off until i run it in a container, in a virtual machine or under a separate user account. only i say so, by filling in `reproduce_runs_in` in `.claude/benny/start`. never fill it in for me.
+- off by default: i want this one off until i run it in a container, in a virtual machine or under a separate user account. only i say so, by filling in `reproduce_runs_in` in `.claude/benny/start`. never fill it in for me. when i turn it on, both automations move to that place.
 - trigger: on each wake, i want this automation to look at the same top-level reports and pick up one that has the trusted triage marker in its original thread.
 - gates: i want it to stop when someone clearly owns the fix. if an existing pull request or merged commit may fix the report, i want verification instead of a competing change.
 - behavior: i want it to use my configured control adapter and feature map, reproduce the exact symptom twice through the real ui, and capture screenshots, video, and a read-only state cross-check.

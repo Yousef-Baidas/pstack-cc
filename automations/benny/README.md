@@ -13,7 +13,7 @@ slack can't start claude code, so each role polls your channel on this machine. 
 | **default** | `.claude/benny/start triage` starts a background session running `/loop 5m` | the machine stays on. nothing else to install, and wakes of a role never overlap |
 | scheduler | `.claude/benny/start triage --once` runs one `claude -p` wake and exits | you already use systemd timers, launchd or cron, want benny back after a reboot without you, or want a fresh context for each wake |
 
-`reproduce` takes the same two forms once you have turned it on. pick one form per role and run each role on one machine.
+`reproduce` takes the same two forms once you have turned it on. pick one form per role. run both roles in the same place, as the same user: `.claude/benny/` is committed and holds absolute paths, so it fits one place only.
 
 an idle wake still costs a model call every five minutes. raise `wake` in `.claude/benny/start` if that is too much.
 
@@ -42,7 +42,7 @@ an idle wake still costs a model call every five minutes. raise `wake` in `.clau
 - **after a pstack-cc update:** the plugin folder may have moved, so put its new path in `pstack.root`, in `configuration.yaml` and in the settings files. then open `claude` in the target repository and point it at `<pstack.root>/automations/benny/FOR_AGENTS.md`, the one in the updated plugin folder. the copy in this repository is the old pack, and setup started from it updates nothing. setup never overwrites `.claude/benny/`, so compare `start` and the settings files there with `<pstack.root>/automations/benny/templates/` and copy over what changed. then stop each role that is running, with `claude stop <id>`, before you start it again: `start` refuses while the old session is up.
 - **if your `start` has no `reproduce_runs_in` line:** it is from before reproduce was off by default, and it still starts that role without asking. stop `benny-reproduce` with `claude stop <id>` and remove its scheduler entry. copy the `reproduce_runs_in` line and the check that reads it from `<pstack.root>/automations/benny/templates/start.example.sh`, and leave the value empty until you have done what the next section says.
 - **leftovers:** what an interrupted run left in the worktree is moved to `.git/benny/left/` in the main checkout. nothing ever cleans that folder up. delete what you don't need.
-- **twice on the same report:** can't happen through a restart or overlap. [`wakes.md`](./references/wakes.md) explains the claims. finished reports are remembered in `state.directory`; you may delete entries older than the lookback.
+- **twice on the same report:** can't happen through a restart or overlap. [`wakes.md`](./references/wakes.md) explains the claims. finished reports are remembered in `state.directory`; you may delete entries older than the lookback. a move to another machine or account has to take them along, as the next section says.
 
 when a scheduler starts `--once` while that role is still running, `start` skips the wake and exits 0. without `--once` it exits 1. both print what is running: the session id, or the process id during a `--once` wake. give the scheduler a `PATH` with `claude`, `bun`, `git` and `gh` on it.
 
@@ -50,13 +50,16 @@ when a scheduler starts `--once` while that role is still running, `start` skips
 
 triage only reads. **reproduce is off by default, because it runs code on the machine it is on, as the user who started it.** it edits the repository and then runs your app and tests with those edits, and it can check out and run a pull request. the report that sets this off can come from anyone who can post in the channel. whatever that account can read, change or reach, that code could too. the sandbox below limits this, but only its author has tested its latest rules.
 
-to turn it on:
+to turn it on, move both roles to a place made for benny. triage can't stay behind, because the two share `.claude/benny/`. if benny isn't set up yet, set it up in that place from the start and skip steps 2 and 4.
 
-1. make a container, a virtual machine or a separate user account that holds only this repository and credentials made for benny.
-2. get a checkout with your `.claude/benny/` in it there, and set `reproduce_runs_in` in its `start` to `container`, `vm` or `separate-user`. with anything else, `start reproduce` refuses, with or without `--once`.
-3. run setup there. it makes the paths in `start` and the settings files right for that place, and does the steps it skipped while the role was off.
+1. make a container, a virtual machine or a separate user account that holds only this repository, what [benny needs](#what-you-need), pstack-cc, and credentials made for benny.
+2. in the old place, stop both roles with `claude stop <id>` and remove their scheduler entries.
+3. in the new place, get a checkout with your `.claude/benny/` in it, and set `reproduce_runs_in` in its `start` to `container`, `vm` or `separate-user`. with anything else, `start reproduce` refuses, with or without `--once`.
+4. copy the folders `triage`, `reproduce`, `fix` and `follow-up`, those that exist, from the old `state.directory` to the new one, with `cp -a` or another way that keeps file times. the new user must own them. leave the `.lock.` files behind. this is what keeps handled reports from being handled again. if you can't copy them, tell setup: it then sets `slack.start_after_ts` to the newest message, and benny leaves every older report alone, finished or not.
+5. run setup in the new place. it replaces the old place's paths in `.claude/benny/` with the new ones, and does the steps it skipped while the role was off.
+6. commit and push `.claude/benny/` through your normal review, then test and start both roles there. don't start either role in the old place again: its next pull brings paths that are wrong there.
 
-the setting is your word. benny can't tell for certain where it runs, so nothing checks it, and setup never fills it in for you. `start` is committed, so other checkouts get the value too: run `start reproduce` only in the place you made for it.
+the setting is your word. benny can't tell for certain where it runs, so nothing checks it, and setup never fills it in for you. `start` is committed, so other checkouts get the value too: run it only in the place you made for benny.
 
 - **the sandbox stays on as well.** it doesn't replace any of the places above. keep the [bash sandbox](https://code.claude.com/docs/en/sandboxing) that the reproduce settings turn on. commands can then write only in the worktree, the artifact folder and temporary folders, reach no network host you haven't listed, and not read your ssh keys, `gh` login or github token variables. it needs `bubblewrap` and `socat` on linux, and the role won't start without it. anthropic says it is not a security boundary: most other files stay readable, and excluded commands run outside it.
 - **what the sandbox leaves open:** the files in the `benny-reproduce` worktree are whatever the last test run made of them. test runs can't write to `.git`, because the reproduce settings deny it. keep that entry: [`repo`](./scripts/repo), which runs outside the sandbox, trusts what is in there. `repo` runs no hook, filter or nested repository from the worktree. your own git has no such care, so don't run git, your editor or a build in that worktree. ignored files, such as installed dependencies, and the contents of submodules stay from one report to the next, so one test run can affect a later one.

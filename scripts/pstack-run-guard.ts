@@ -95,9 +95,11 @@ class Guard {
 
     // Only a change of folder moves ".". A "/" or "~/" elsewhere in the text does not.
     const starts = new Set([cwd]);
-    for (const [, how, to] of plain.matchAll(/(?<![^\s;&|(])(cd|pushd|chdir|-C|--chdir|--directory)(?![^\s;&|)=])(?:[ \t=]+(?:-\S*[ \t]+)*([^\s;&|()]+))?/g))
-      for (const word of to ? braces(to).flatMap(pieces) : how === "cd" ? [homedir()] : [])
-        for (const start of [...starts]) if (starts.size < MAX_BASES) starts.add(resolve(start, word));
+    for (const [, how, to = ""] of plain.matchAll(/(?<![^\s;&|(\x60])(?:(cd|pushd|chdir|--chdir|--directory)(?![^\s;&|)=\x60])|-C)(?:[ \t=]*(?:-\S*[ \t]+)*([^\s;&|()]+))?/g)) {
+      const next = (to ? braces(to).flatMap(pieces) : how === "cd" ? [homedir()] : []).flatMap((word) => [...starts].map((start) => resolve(start, word)));
+      // Only the shell knows where cd $(...) goes, so any folder named in the text will do.
+      for (const path of /[$\0\x60]/.test(to) ? [...next, ...bases] : next) if (starts.size < MAX_BASES || this.where(path) !== "elsewhere") starts.add(path);
+    }
 
     const viaXargs = /\bxargs\b/.test(plain);
     for (const command of plain.split(/[;&|\n()\x60]+/)) {
@@ -161,6 +163,7 @@ function changedPaths(words: readonly string[], viaXargs: boolean): string[] {
   // The last one is where mv puts things, and moving a file to a home folder is harmless.
   if (tool === "mv") return args.some((word) => /^(-t|--target-directory)/.test(word)) ? paths : paths.slice(0, -1);
   if (tool === "rsync") return args.some((word) => word.startsWith("--del")) ? paths.slice(-1) : [];
+  if (tool === "find" && (args[0] ?? "-").startsWith("-")) paths.push(".");
   if (/^(find|fd|grep|rg)$/.test(tool)) return viaXargs || args.some((word) => /^(-delete|-exec(dir)?|-ok(dir)?|-x|-X|--exec(-batch)?)$/.test(word)) && /^(find|fd)$/.test(tool) ? paths : [];
   return paths;
 }

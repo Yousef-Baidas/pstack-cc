@@ -64,10 +64,11 @@ if raw=$(gh pr list --author "@me" --state all --limit 1000 \
 fi
 [ -s "$prs" ] || echo "[]" > "$prs"
 
-# Transcripts are ~/.claude/projects/<slug>/**/*.jsonl, where the slug is the
-# absolute path of the directory the session started in, with every character
-# other than a letter or digit turned into -.
-transcripts_dir() { printf '%s/.claude/projects/%s' "$HOME" "$(printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g')"; }
+# Transcripts are <projects>/<slug>/**/*.jsonl, where the slug is the absolute
+# path of the directory the session started in, with every character other than a
+# letter or digit turned into -. A slug over 200 characters is cut there and gets
+# - and a hash.
+projects="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
 now=$(date +%s)
 
 echo "# base: $base"
@@ -108,12 +109,15 @@ git worktree list --porcelain | awk '/^worktree /{print $2}' | while read -r wt;
 	# in the main worktree or in this one. Match path followed by "/" or a quote
 	# so glint-482 does not match glint-482-r37.
 	last="-"; last_ts=0; transcripts=()
-	for dir in "$(transcripts_dir "$main_wt")" "$(transcripts_dir "$wt")"; do
-		[ -d "$dir" ] && transcripts+=("$dir")
+	for path in "$main_wt" "$wt"; do
+		slug=$(printf '%s' "$path" | sed 's/[^A-Za-z0-9]/-/g')
+		if [ ${#slug} -gt 200 ]; then dirs=("$projects/${slug:0:200}"-*)
+		else dirs=("$projects/$slug"); fi
+		for dir in "${dirs[@]}"; do [ -d "$dir" ] && transcripts+=("$dir"); done
 	done
 	if [ ${#transcripts[@]} -gt 0 ]; then
-		f=$(rg -lF --no-ignore -g '*.jsonl' -e "${wt}/" -e "${wt}\"" -- "${transcripts[@]}" 2>/dev/null \
-			| xargs stat "${stat_fmt[@]}" 2>/dev/null | sort -rn | head -1)
+		f=$(rg -l0F --no-ignore -g '*.jsonl' -e "${wt}/" -e "${wt}\"" -- "${transcripts[@]}" 2>/dev/null \
+			| xargs -0 stat "${stat_fmt[@]}" 2>/dev/null | sort -rn | head -1)
 		if [ -n "$f" ]; then last_ts=$(echo "$f" | awk '{print $1}')
 			last=$(fmt_day "$last_ts" 2>/dev/null); fi
 	fi

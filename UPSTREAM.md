@@ -21,7 +21,7 @@ pstack-cc is a port of [pstack](https://github.com/cursor/plugins/tree/main/psta
 | `LICENSE` (first notice) | `pstack/LICENSE` |
 | `NOTICES` (license text) | `cursor-team-kit/LICENSE` |
 
-Everything else was written for pstack-cc. That includes `skills/create-skill/`, `hooks/` and `scripts/`, which have no upstream source, and the new files inside ported folders that the next section lists.
+Everything else was written for pstack-cc. That includes `skills/create-skill/`, `hooks/` and `scripts/`, with one exception: `scripts/check-no-cursor-terms` takes its term list from `TERMS` in upstream's `scripts/generate-pstack-harness-trees.mjs`. It also includes the new files inside ported folders that the next section lists.
 
 One upstream file is left out on purpose: `docs/harness/claude-code.md`, the adapter that maps Cursor names to Claude Code. pstack-cc writes the Claude Code names into the skills and docs instead, so the line that tells a skill to read the adapter is gone too.
 
@@ -101,8 +101,14 @@ git diff --no-index /tmp/pstack-upstream/cursor-team-kit/skills/control-cli skil
    ```
 
 4. Resolve conflicts, keep the Claude Code names, and delete the adapter line from any new skill. Point new links to `bugbot-triage.md` at `review-bot-triage.md`. Copy any change to `pstack/LICENSE` or `cursor-team-kit/LICENSE` into `LICENSE` or `NOTICES`.
-5. Run `claude plugin validate .`, `scripts/check-no-cursor-terms --strict`, `bun test scripts/pstack-run.test.ts` and `bun test automations/benny/scripts`.
-6. Replace the commit and version at the top of this file, and the commit in its commands, with the new ones. This prints the commit:
+5. Refresh the term list. Copy any new or changed entry into `TERMS` in `scripts/check-no-cursor-terms`, except for names this port keeps:
+
+   ```sh
+   git -C /tmp/pstack-upstream diff 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- scripts/generate-pstack-harness-trees.mjs
+   ```
+
+6. Run `claude plugin validate .`, `scripts/check-no-cursor-terms --strict`, `bun test scripts/pstack-run.test.ts`, `bun test automations/benny/scripts` and `bun test skills/poteto-mode/scripts/worktree-audit.test.ts`.
+7. Replace the commit and version at the top of this file, and the commit in its commands, with the new ones. This prints the commit:
 
    ```sh
    git -C /tmp/pstack-upstream rev-parse origin/main

@@ -9,7 +9,8 @@
 # newer, jq, rg and gh.
 #
 # LAST_CHAT counts chats started in the main worktree, in the worktree itself, or
-# in a subfolder of either. A chat started anywhere else is not seen.
+# in a subfolder of either. A chat started anywhere else is not seen. It may write
+# the path in full or from the home folder, as ~/, $HOME/ or ${HOME}/.
 # This table in a chat does not count; a chat that lists worktrees another way does.
 #
 # Usage: worktree-audit.sh [-b|--base <ref>] [repo-path]
@@ -19,6 +20,9 @@
 #   origin/HEAD is the remote's default branch, not necessarily the branch PRs
 #   merge into; pass -b when they differ.
 set -u
+
+# With HOME unset, ~ is the home folder in the password database.
+[ -n "${HOME:-}" ] || HOME=$(unset HOME; echo ~)
 
 base=""
 while [ $# -gt 0 ]; do
@@ -106,6 +110,11 @@ elif ! { gh pr list --author "@me" --state all --limit 1000 --json number,state,
 elif ! jq -e 'length < 1000' "$prs" >/dev/null; then
 	prs_complete=no; warn "gh returned 1000 PRs, so older ones are missing"
 fi
+
+# The home folder as written and with links resolved; git lists worktrees resolved.
+home=${HOME%/}
+home_real=$(cd -- "$HOME" >/dev/null 2>&1 && pwd -P) || home_real=$home
+home_real=${home_real%/}
 
 # Transcripts are <projects>/<slug>/**/*.jsonl, where the slug is the absolute
 # path of the directory the session started in, with every character other than a
@@ -263,12 +272,18 @@ while IFS= read -r -d '' line; do
 	if [ "$chats_searchable" = yes ]; then add_chats "$wt" || known=no; fi
 	if [ ${#dirs[@]} -gt 0 ]; then
 		# The path as JSON writes it, as a regex. A shell command may hold a
-		# backslash, \\ in JSON, before any character that is special there.
-		json=$(jq -rn --arg p "$wt" '[$p | explode[] | [.] | implode
-			| (if test("[A-Za-z0-9/._-]") then "" else "(\\\\\\\\)?" end)
-			+ (tojson[1:-1] | gsub("(?<m>[\\\\.*+?()|{}\\[\\]^$])"; "\\\(.m)"))] | add')
+		# backslash, \\ in JSON, before any character that is special there. A
+		# worktree below the home folder may also be named from there: in full
+		# through a linked home, or as ~/, $HOME/ or "$HOME"/. The table has no such row.
 		before='(?-u:^|[^t]|(^|[^\\])(\\\\)*t)'
-		rg -l0 --no-config --no-ignore --hidden -aL -g '*.jsonl' -e "$before${json}[._-]*(?-u:[^A-Za-z0-9._-]|\$)" -- "${dirs[@]}" > "$tmp/hits" 2>/dev/null
+		named=$(jq -rn --arg p "$wt" --arg home "$home" --arg real "$home_real" --arg before "$before" '
+			def regex: [explode[] | [.] | implode
+				| (if test("[A-Za-z0-9/._-]") then "" else "(\\\\\\\\)?" end)
+				+ (tojson[1:-1] | gsub("(?<m>[\\\\.*+?()|{}\\[\\]^$])"; "\\\(.m)"))] | add;
+			[$home, $real | . as $h | $p | select(startswith($h + "/")) | .[($h | length):]] | unique as $below
+			| "\($before)(\([$p, $home + $below[]] | unique | map(regex) | join("|")))" as $full
+			| [$full, ($below[] | "(~|\\$(HOME|\\{HOME\\})(\\\\\")?)\(regex)")] | join("|")')
+		rg -l0 --no-config --no-ignore --hidden -aL -g '*.jsonl' -e "(${named})[._-]*(?-u:[^A-Za-z0-9._-]|\$)" -- "${dirs[@]}" > "$tmp/hits" 2>/dev/null
 		[ $? -le 1 ] || { warn "rg could not search every transcript"; known=no; }
 		if [ -s "$tmp/hits" ]; then
 			xargs -0 stat "${stat_fmt[@]}" < "$tmp/hits" > "$tmp/times" 2>/dev/null \

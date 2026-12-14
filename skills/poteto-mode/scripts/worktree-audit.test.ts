@@ -264,6 +264,72 @@ describe("a main worktree that git lists as its git folder", () => {
   });
 });
 
+describe("a path written from the home folder", () => {
+  it.each([
+    ["~/", "~/wt/glint-482"],
+    ["$HOME/", "$HOME/wt/glint-482"],
+    ["${HOME}/", "${HOME}/wt/glint-482"],
+    ["a quoted $HOME", '"$HOME"/wt/glint-482'],
+    ["double quotes", '"$HOME/wt/glint-482"'],
+    ["a subfolder", "~/wt/glint-482/src"],
+    ["the end of a sentence", "~/wt/glint-482."],
+    ["a tab before it", "\t~/wt/glint-482"],
+  ])("finds %s", (_, written) => {
+    addWorktree("wt/glint-482");
+    writeChat(folderOf(repo), line(repo) + command("cd " + written), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+    writeChat(folderOf(repo), line(repo) + command(written), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it.each(["two words", "two\\ words"])("finds %j", (written) => {
+    addWorktree("wt/two words");
+    writeChat(folderOf(repo), line(repo) + command("cd ~/wt/" + written + " && make"), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it("finds a path with a backslash and a double quote", () => {
+    addWorktree("wt/" + ODD);
+    writeChat(folderOf(repo), line(repo) + command("cd ~/wt/" + ODD + " && make"), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it.each(["~/wt/glint-482-r37", "~/wt/glint-4821", "~/wt/glint-482.old", "~/glint-482", "$HOMER/wt/glint-482"])(
+    "does not match %s",
+    (written) => {
+      addWorktree("wt/glint-482");
+      writeChat(folderOf(repo), line(repo) + command("cd " + written + " && make"), 0);
+      expect(audit().rows).toMatchObject([{ bucket: "safe", lastChat: "-" }]);
+    },
+  );
+
+  it.each(["~", "$HOME", "link"])("finds %s when HOME is a link", (start) => {
+    const link = join(root, "link");
+    mkdirSync(join(root, "real"));
+    symlinkSync(join(root, "real"), link);
+    addWorktree("real/plain");
+    writeChat(folderOf(repo), line(repo) + command("cd " + (start === "link" ? link : start) + "/plain && make"), 0);
+    expect(bucket({ ...environment(), HOME: link })).toBe("verify-recent-chat");
+  });
+
+  it("finds ~/ when HOME ends with a slash", () => {
+    addWorktree("plain");
+    writeChat(folderOf(repo), line(repo) + command("cd ~/plain && make"), 0);
+    expect(bucket({ ...environment(), HOME: root + "/" })).toBe("verify-recent-chat");
+  });
+
+  it.each(["/elsewhere", "", undefined])("still reads full paths when HOME is %j", (home) => {
+    const worktree = addWorktree("plain");
+    const { HOME: _, ...rest } = environment();
+    const env = home === undefined ? rest : { ...rest, HOME: home };
+    const chat = line(repo) + command("cd ~/plain && make");
+    writeChat(folderOf(repo), chat, 0);
+    expect(audit(env)).toMatchObject({ status: 0, rows: [{ bucket: "safe", lastChat: "-" }] });
+    writeChat(folderOf(repo), chat + command("cd " + worktree), 0);
+    expect(bucket(env)).toBe("verify-recent-chat");
+  });
+});
+
 describe("a locked worktree", () => {
   it.each([[], ["--reason", "agent\nrunning"]])("is unknown, with a warning", (...reason) => {
     const free = addWorktree("free", "free");

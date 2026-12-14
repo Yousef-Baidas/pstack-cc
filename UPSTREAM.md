@@ -36,6 +36,7 @@ Most ported files differ from upstream only in names and models. These were rewr
 | `skills/figure-it-out/SKILL.md` | Phase C sends unattended runs to the Autonomous run playbook for their setup and finish |
 | `skills/poteto-mode/SKILL.md`, `worker.md` | When to use a background session, where `pstack-run` is, and the model table |
 | `skills/poteto-mode/scripts/worktree-audit.sh` | Reads Claude Code transcripts and marks what it can't read as unknown; `worktree-audit.test.ts` is new |
+| `skills/poteto-mode/scripts/watch-pr/`, `bootstrap.ts` | `watch-pr` is a shell wrapper that starts Bun in its own folder, so a project's `tsconfig.json`, `jsconfig.json`, `bunfig.toml` or `.env` can't change what runs. Upstream's `watch-pr` is now `watch-pr.ts`. `bootstrap.ts` installs the packages in a temporary folder, so a project that lists this one as a workspace can't change them. `launcher.test.ts` is new |
 | `skills/make-bot-ui/SKILL.md` | A local server that starts one `claude -p` run for each click, in place of the webhook; `template/` is new |
 | `automations/benny/` | Polling wakes in place of Slack triggers. `agents/`, `scripts/`, `references/wakes.md`, `templates/start.example.sh` and the two `templates/*.settings.example.json` files are new; setup and both operational skills changed most |
 | `.claude-plugin/plugin.json` | The `router` option, which `hooks/session-start.sh` reads |
@@ -108,7 +109,7 @@ git diff --no-index /tmp/pstack-upstream/cursor-team-kit/skills/control-cli skil
    git -C /tmp/pstack-upstream diff 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- scripts/generate-pstack-harness-trees.mjs
    ```
 
-6. Run `claude plugin validate .`, `scripts/check-no-cursor-terms --strict`, `bun test scripts/pstack-run.test.ts`, `bun test automations/benny/scripts` and `bun test skills/poteto-mode/scripts/worktree-audit.test.ts`.
+6. Run `claude plugin validate .`, `scripts/check-no-cursor-terms --strict`, `bun test scripts/pstack-run.test.ts`, `bun test automations/benny/scripts` and, in `skills/poteto-mode/scripts`, `bun install --frozen-lockfile`, `bun run test` and `bun run typecheck`.
 7. Replace the commit and version at the top of this file, and the commit in its commands, with the new ones. This prints the commit:
 
    ```sh

@@ -93,7 +93,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 | --- | --- | --- |
 | Code playbooks | `feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb` | `opus medium` |
 | Prose and judgment | `judgment and prose` | `opus medium` |
-| Architecture, multi-phase plans, framing, formal proofs, blast radius before a merge | `design and proof` | `opus high` |
+| Architecture, multi-phase plans, framing, formal proofs, blast radius before a merge | `architect, blast-radius, multi-phase plan, figure-it-out framing, formal verification` | `opus high` |
 | Read-only mining (`how`, `why`, `recall`, transcripts) | `readers` | `sonnet low` |
 | Swarm workers, verification, trivial mechanical edits | `swarm workers` | `sonnet medium` |
 | Review and design panels, one runner per entry | `arena runners`, `interrogate reviewers` | `opus high`, `sonnet high` |
@@ -102,7 +102,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 **Fable is an exception.** It runs only when the user named it, for this task or on a role's line, or two Opus runs of the same brief failed its check. Say which. Difficulty alone never qualifies.
 
-**Match the model to the job.** Start from the role's line or default, keep its model, and set the effort the job needs. The `/pstack-cc:setup-pstack` budget sets each role's starting effort. Panel seats keep their listed effort. Raise any other role one step, up to `xhigh`, for the hardest or subtlest work, and lower it one step for routine work. No role runs above `xhigh`. Verification always runs on the `swarm workers` model. If the `Agent` tool rejects a value, never pass it again. Fall back to the role's line or default, then the calling skill's fallback, then the same model at the closest effort it takes, then omit `model` and `effort`. Say so.
+**Match the model to the job.** Start from the role's line or default, keep its model, and set the effort the job needs. Higher effort is not better by default. The `/pstack-cc:setup-pstack` budget sets each role's starting effort. Panel seats keep their listed effort. Raise any other role one step, up to `high`, for the hardest or subtlest work, and lower it one step for routine work. No role runs above `high`. Verification always runs on the `swarm workers` model. If the `Agent` tool rejects a value, never pass it again. Fall back to the role's line or default, then the calling skill's fallback, then the same model at the closest effort it takes, then omit `model` and `effort`. Say so.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt in a fresh context on a model other than the author's.
 

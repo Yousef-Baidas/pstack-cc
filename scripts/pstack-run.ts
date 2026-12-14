@@ -61,8 +61,9 @@ read it, or that move or delete a folder above it. It refuses a call it can't ch
 Bun such a session runs no commands and edits no files. pstack-run also refuses to start or
 continue a session from inside one.
 All this reads the text of a call, so it is no wall: a script written to a file first, a command
-that hides the path or clears PSTACK_ROLE, another claude the session starts itself, or a change
-to pstack-run's own files gets past it. A container or a separate user account would stop those.
+that hides the path or reaches it through a folder above, such as tar, rsync or a search, one
+that clears PSTACK_ROLE, another claude the session starts itself, or a change to pstack-run's
+own files gets past it. A container or a separate user account would stop those.
 
 Exits 0 on success, 1 on a failure or refusal, 2 on a usage error, and continue passes on the
 exit code of a failed claude.`;

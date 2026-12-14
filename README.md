@@ -114,9 +114,12 @@ when invoked it:
 
 the full rules and playbooks live in [`skills/poteto-mode/SKILL.md`](./skills/poteto-mode/SKILL.md).
 
-the skill stays in the chat after you type it once, so follow-ups need no command. type it again when you start a new task, or if a long chat stops following it. to start a session that works this way from the first message, run `claude --agent pstack-cc:poteto-agent`.
+the skill stays in the chat after you type it once, so follow-ups need no command. type it again when you start a new task, or if a long chat stops following it. to have it on from the first message, pick one:
 
-[`/pstack-cc:poteto-mode`](./skills/poteto-mode/SKILL.md) works extremely well with claude code's `/loop` command. you can make claude code work for many hours without sacrificing rigor.
+- for one session, run `claude --agent pstack-cc:poteto-agent`. it runs on opus.
+- for every new session, turn on the plugin's `router` option. run `/plugin configure pstack-cc@pstack-cc`, turn on **Keep poteto-mode on**, and start a new session. it keeps the session's own model. the option is off by default, because installing pstack-cc changes nothing on its own.
+
+[`/pstack-cc:poteto-mode`](./skills/poteto-mode/SKILL.md) works extremely well with claude code's `/loop` command. you can make claude code work for many hours without sacrificing rigor. send the task, type `/bg`, and it keeps working after you close the terminal. [run work while you sleep](./docs/guide/07-overnight.md) says what to set up before you leave.
 
 ## skills
 
@@ -151,7 +154,7 @@ the skill stays in the chat after you type it once, so follow-ups need no comman
 | [`/pstack-cc:swarm`](./skills/swarm/SKILL.md) | you want N parallel workers across different slices or races, then one aggregated report. |
 | [`/pstack-cc:interrogate`](./skills/interrogate/SKILL.md) | you have a diff and want different models to try to break it, keeping only findings a run proves. |
 | [`/pstack-cc:automate-me`](./skills/automate-me/SKILL.md) | you want your own `-mode` skill, drafted from how you've actually worked. |
-| [`/pstack-cc:make-bot-ui`](./skills/make-bot-ui/SKILL.md) | you want a page or dashboard whose buttons wake a bot over a webhook. not ready to run in claude code yet. |
+| [`/pstack-cc:make-bot-ui`](./skills/make-bot-ui/SKILL.md) | you want a page or dashboard whose buttons wake a claude code bot on your computer. each click starts one `claude -p` run that gets only the tools you name. |
 | [`/pstack-cc:setup-pstack`](./skills/setup-pstack/SKILL.md) | you want to pick which models pstack uses per role. detects your models and writes a config rule. |
 | [`/pstack-cc:reflect`](./skills/reflect/SKILL.md) | a long task landed and you want the recipe captured as a skill edit. |
 | [`/pstack-cc:correct`](./skills/correct/SKILL.md) | you keep correcting agents for the same mistakes. mines history for mistake classes, fixes each at the highest level that works (architecture, then types, lint, and ci, then tests, with docs last), and keeps a table pairing each rule with what enforces it. |
@@ -289,7 +292,7 @@ when a default changes, a rule written before the change still pins the old defa
 
 ## automations
 
-pstack also ships a dormant [benny automation pack](./automations/benny/). benny triages slack issue reports, then reproduces and fixes confirmed bugs with real ui evidence. its files are not registered as slash skills, and its setup is not ready for claude code yet.
+pstack also ships a dormant [benny automation pack](./automations/benny/). benny triages slack issue reports, then reproduces and fixes confirmed bugs with real ui evidence. slack can't start claude code, so benny polls your channel, from background sessions running `/loop` or from your own scheduler. the background form hasn't been tested live yet. the second role runs your app and its own edits on your machine as you. a sandbox is on by default, but a vm, a container, or a separate user account is safer. benny opens draft prs only. [its readme](./automations/benny/README.md) has the rest. its files are not registered as slash skills. to set it up, open claude code in the target repo and point it at [`FOR_AGENTS.md`](./automations/benny/FOR_AGENTS.md).
 
 ## license
 

@@ -69,8 +69,8 @@ const TERMS = [
 // an entry that exempts nothing is an error.
 const WATCH_PR = "skills/poteto-mode/scripts/watch-pr";
 const EXCEPTIONS = [
-  { path: "README.md", term: "Cursor", text: "at Meta, Netflix, and Cursor.", reason: "Lauren Tan's employer, in her own introduction" },
-  { path: "README.md", term: "Cursor", text: "i use every day to ship high quality code at Cursor.", reason: "Lauren Tan's employer, in her own introduction" },
+  { path: "README.md", term: "Cursor", text: "at Meta, Netflix, and Cursor.", reason: "Lauren Tan's employer, in the quoted introduction" },
+  { path: "README.md", term: "Cursor", text: "i use every day to ship high quality code at Cursor.", reason: "Lauren Tan's employer, in the quoted introduction" },
   { path: "README.md", term: "cursor (product)", text: "this turns cursor into a real engineering team.", reason: "quoted from Lauren Tan's introduction" },
   { path: "README.md", term: "cursor (product)", text: "**cursor gives you the best of all worlds.**", reason: "quoted from Lauren Tan's introduction" },
   { path: "README.md", term: "cursor/plugins", text: "[pstack](https://github.com/cursor/plugins/tree/main/pstack)", reason: "link to the upstream repository" },

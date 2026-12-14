@@ -69,6 +69,15 @@ fi
 # letter or digit turned into -. A slug over 200 characters is cut there and gets
 # - and a hash.
 projects="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
+
+# The first directory recorded in a folder's transcripts. Reads no further.
+first_cwd() {
+	find "$1" -type f -name '*.jsonl' -print0 2>/dev/null | while IFS= read -r -d '' f; do
+		cwd=$(grep -m1 -oE '"cwd":"[^"]+"' "$f" 2>/dev/null | head -n 1)
+		[ -n "$cwd" ] && { cwd=${cwd#'"cwd":"'}; printf '%s' "${cwd%'"'}"; break; }
+	done
+}
+
 now=$(date +%s)
 
 echo "# base: $base"
@@ -111,9 +120,16 @@ git worktree list --porcelain | awk '/^worktree /{print $2}' | while read -r wt;
 	last="-"; last_ts=0; transcripts=()
 	for path in "$main_wt" "$wt"; do
 		slug=$(printf '%s' "$path" | sed 's/[^A-Za-z0-9]/-/g')
-		if [ ${#slug} -gt 200 ]; then dirs=("$projects/${slug:0:200}"-*)
-		else dirs=("$projects/$slug"); fi
-		for dir in "${dirs[@]}"; do [ -d "$dir" ] && transcripts+=("$dir"); done
+		if [ ${#slug} -le 200 ]; then
+			[ -d "$projects/$slug" ] && transcripts+=("$projects/$slug")
+			continue
+		fi
+		# Other projects can share the first 200 characters, so keep a folder
+		# only if its sessions ran in this repo.
+		for dir in "$projects/${slug:0:200}"-*; do
+			[ -d "$dir" ] || continue
+			case "$(first_cwd "$dir")/" in "$main_wt"/*|"$wt"/*) transcripts+=("$dir") ;; esac
+		done
 	done
 	if [ ${#transcripts[@]} -gt 0 ]; then
 		f=$(rg -l0F --no-ignore -g '*.jsonl' -e "${wt}/" -e "${wt}\"" -- "${transcripts[@]}" 2>/dev/null \

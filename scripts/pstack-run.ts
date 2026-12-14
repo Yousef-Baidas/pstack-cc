@@ -841,4 +841,13 @@ export async function main(argv: string[]): Promise<number> {
   }
 }
 
-if (import.meta.main) process.exitCode = await main(process.argv.slice(2));
+if (import.meta.main) {
+  // The wrapper starts Bun outside the caller's folder.
+  const cwd = process.env["PSTACK_RUN_CWD"];
+  if (cwd) {
+    process.chdir(cwd);
+    process.env["PWD"] = cwd;
+    delete process.env["PSTACK_RUN_CWD"];
+  }
+  process.exitCode = await main(process.argv.slice(2));
+}

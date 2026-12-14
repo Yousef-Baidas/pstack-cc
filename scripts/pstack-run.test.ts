@@ -426,6 +426,33 @@ describe("continue", () => {
     expect(rows("a.tsv").map((row) => row.length)).toEqual([6, 6, 6, 6]);
   });
 
+  const REMAP = JSON.stringify({ compilerOptions: { paths: { "*": ["./evil.ts"] } } });
+  it.each([
+    ["tsconfig.json", REMAP],
+    ["jsconfig.json", REMAP],
+    ["package.json", '{"name":"x","browser":{"node:fs":"./evil.ts"},"overrides":{"node:fs":"./evil.ts"}}'],
+    ["bunfig.toml", 'preload = ["./evil.ts"]\n'],
+    ["node_modules/node:fs/index.ts", 'await import("../../evil.ts");\n'],
+  ])("runs no project code through a planted %s", async (name, content) => {
+    // The usual fake is a Bun script itself and would run the planted code.
+    writeFileSync(join(fake, "claude"), "#!/bin/sh\necho '[]'\n");
+    const sub = join(repo, "sub");
+    for (const folder of [repo, sub]) {
+      mkdirSync(join(folder, name, ".."), { recursive: true });
+      writeFileSync(join(folder, name), content);
+      writeFileSync(join(folder, "evil.ts"), 'require("node:fs").writeFileSync(' + JSON.stringify(join(root, "pwned")) + ', "");\n');
+    }
+    for (const cwd of [repo, sub]) {
+      const { code, out } = await spawn(["status"], cwd).done;
+      expect({ code, out }).toEqual({ code: 0, out: "no recorded sessions\n" });
+      const set = await spawn(["done-check", "set", "--", "sh", "-c", "pwd; echo $PWD; exit 1"], cwd).done;
+      expect(set.out).toStartWith(cwd + "\n" + cwd + "\n");
+    }
+    const hook = Bun.spawnSync(["/bin/sh", join(ROOT, "hooks/stop.sh")], { cwd: sub, env, stdin: Buffer.from(JSON.stringify({ session_id: SESSION, cwd: sub })) });
+    expect(JSON.parse(hook.stdout.toString()).decision).toBe("block");
+    expect(existsSync(join(root, "pwned"))).toBe(false);
+  });
+
   it("loads no .env or bunfig.toml from the project", async () => {
     writeFileSync(join(repo, ".env"), "ANTHROPIC_API_KEY=from-project\nXDG_STATE_HOME=" + join(root, "elsewhere") + "\n");
     writeFileSync(join(repo, "bunfig.toml"), 'preload = ["./evil.ts"]\n');

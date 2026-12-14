@@ -238,7 +238,7 @@ describe("continue", () => {
       ceiling: "0",
     });
     const row = rows("a.tsv")[2]!;
-    expect(row[4]).toBe("event=continue session=abc00000-full id=abc00000 total-cost-usd=0.25");
+    expect(row[4]).toBe("event=continue session=abc00000-full id=abc00000 total-cost-usd=0.2500");
     expect(row[5]).toBe("done");
     expect(await states()).toEqual(["done"]);
   });
@@ -329,6 +329,25 @@ describe("wait", () => {
     setAgents([]);
     expect((await pstack("wait")).out).toBe("b (owner abc00001): gone\n");
     expect((await pstack("wait")).out).toBe("no recorded session is working\n");
+  });
+
+  it("trusts the Stop hook when claude agents still says working", async () => {
+    await start("a");
+    setAgent({ state: "working", status: "idle" });
+    expect((await pstack("wait", "--timeout", "0.01")).code).toBe(124);
+    const turnEnds = (input: object) => {
+      const result = Bun.spawnSync(["/bin/sh", join(ROOT, "hooks/stop.sh")], {
+        env: { ...env, PSTACK_ROLE: "owner", CLAUDE_CODE_SESSION_ID: "abc00000-full" },
+        stdin: Buffer.from(JSON.stringify(input)),
+      });
+      expect([result.exitCode, result.stdout.toString()]).toEqual([0, ""]);
+    };
+    turnEnds({ background_tasks: [{ id: "t", type: "shell" }], session_crons: [] });
+    expect((await pstack("wait", "--timeout", "0.01")).code).toBe(124);
+    turnEnds({ background_tasks: [], session_crons: [] });
+    expect((await pstack("wait")).out).toBe("a (owner abc00000): done\n");
+    setAgent({ status: "busy" });
+    expect(await states()).toEqual(["working"]);
   });
 
   it("wakes once for a blocked session", async () => {

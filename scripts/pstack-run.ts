@@ -17,7 +17,7 @@ pstack-run start --name <n> --branch <b> --base <sha or ref> --prompt-file <f>
 pstack-run status [--dir <folder>] [--json]
     Every recorded session with its live state. "gone" means it was deleted with claude rm.
 pstack-run wait [--dir <folder>] [--timeout <minutes>]
-    Returns when a recorded session stops working or blocks on a question or permission
+    Returns when a recorded session ends its turn or blocks on a question or permission
     prompt, and names it. Each stop is reported once, also across calls. Returns at once
     when every session has ended and been reported. Exits 124 at the timeout. Run it as a
     background command to be woken.
@@ -36,7 +36,8 @@ pstack-run done-check clear --reason <text>
 pstack-run done-check show
 
 <folder> holds one record file per branch, <branch with / as ->.tsv, and defaults to .audit
-in this checkout. A branch name picks the newest session on that branch.`;
+in this checkout. Sessions get it as --add-dir, so Claude Code refuses to start one while the
+operator has not trusted the folder. A branch name picks the newest session on that branch.`;
 
 const ROOT = dirname(import.meta.dir);
 const WORKER = join(ROOT, "skills", "poteto-mode", "worker.md");
@@ -235,11 +236,23 @@ function listAgents(): Agent[] {
   return agents;
 }
 
-function view(session: Session, agents: readonly Agent[]): View {
+/**
+ * Whether the Stop hook saw this session's turn end with nothing left to wake it.
+ * claude agents can keep reporting "working" for such a session.
+ */
+function turnEnded(sessionId: string | undefined): boolean {
+  try {
+    const input = JSON.parse(readFileSync(join(stateRoot(), "turns", sessionId + ".json"), "utf8"));
+    return !input.background_tasks?.length && !input.session_crons?.length;
+  } catch {
+    return false;
+  }
+}
+
+function view(session: Session, agents: readonly Agent[], continuing = isContinuing(session)): View {
   const mine = agents.filter((agent) => agent.id === session.id || (session.session && agent.sessionId === session.session));
   const background = mine.find((agent) => agent.kind === "background");
   const foreground = mine.find((agent) => agent.kind !== "background" && agent.pid !== undefined);
-  const continuing = isContinuing(session);
   const alive = continuing || foreground !== undefined || background?.pid !== undefined;
   // claude -p does not update the background entry, so after it the record is what knows the outcome.
   const recorded = !alive && session.last.event !== "start";
@@ -249,6 +262,7 @@ function view(session: Session, agents: readonly Agent[]): View {
   else if (foreground) state = "open in another process";
   else if (!background) state = "gone";
   else if (recorded) state = session.last.event === "stop" ? "stopped" : /^done/.test(session.last.result) ? "done" : "failed";
+  else if (background.state === "working" && background.status === "idle" && turnEnded(background.sessionId)) state = "done";
   else state = background.state ?? "unknown";
 
   const working = continuing || foreground?.status === "busy" || state === "working" || background?.status === "busy";
@@ -608,12 +622,12 @@ async function continueSession(args: string[]): Promise<number> {
     if (!full) throw new Error("the full session id of " + session.id + " was never recorded and claude agents no longer lists it, so it can't be resumed");
     session = { ...session, session: full };
     refuseIfOpenElsewhere(session, agents);
-    if (background?.pid !== undefined || background?.state === "working") {
-      const busy = background.status === "busy" || background.status === "waiting" || (background.state === "working" && background.pid !== undefined);
-      if (busy && !values.stop)
-        throw new Error(
-          session.id + " is " + (background.waitingFor ? "waiting on: " + background.waitingFor : "working") + ". Wait for it, or pass --stop to interrupt it."
-        );
+    if (background?.pid !== undefined) {
+      const live = view(session, agents, false);
+      if (!values.stop && background.status === "waiting")
+        throw new Error(session.id + " is waiting on: " + (live.waitingFor || "a dialog") + ". Answer it with claude attach " + session.id + ", or pass --stop to drop it.");
+      if (!values.stop && live.working)
+        throw new Error(session.id + " is working. Wait for it, or pass --stop to interrupt it.");
       await stopBackground(session);
     }
 
@@ -654,7 +668,7 @@ async function continueSession(args: string[]): Promise<number> {
       session.file,
       "continued " + session.role + " " + session.name + " on " + session.branch,
       "its prompt is " + resolve(promptFile),
-      { event: "continue", session: full, id: session.id, "total-cost-usd": String(report?.total_cost_usd ?? "") },
+      { event: "continue", session: full, id: session.id, "total-cost-usd": report?.total_cost_usd?.toFixed(4) ?? "" },
       result
     );
     markEndedByRoot(folder, session.id);

@@ -35,11 +35,35 @@ Walk through what each line buys you:
 - `/loop` is Claude Code's built-in wake mechanism, not a pstack skill. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses it to re-check the finish condition on events or a heartbeat.
 - The escape hatch lets it stop at a genuine dead end and write up why, which beats eight hours of creative goal reinterpretation.
 
-A `/loop` fires only while its session is open, so leave the terminal open and the computer awake. Permission prompts stop the run too, because nobody is there to answer them. Before you leave, pick a permission mode that fits the work, such as auto mode (`claude --permission-mode auto`).
-
 Because you'll review this work after stepping away, `/pstack-cc:poteto-mode` routes it through [`/pstack-cc:figure-it-out`](../../skills/figure-it-out/SKILL.md), which designs the run's phases before any code and wires in the decision log.
 
 To stop a run on purpose, tell the agent to pause, or that you're about to go offline or restart Claude Code. The [Pause safely playbook](../../skills/poteto-mode/playbooks/pause-safely.md) finishes or backs out of the current step, commits a work-in-progress checkpoint, and writes a resume note. A fresh chat picks the work up from that note through the Session pickup playbook. Saying "keep going" never triggers a pause.
+
+## Before you leave
+
+A `/loop` fires only while its session runs. An ordinary session ends with its terminal, so you'd have to leave the terminal open. A background session doesn't need one:
+
+1. **Trust the folder.** Open `claude` in the repository once and accept the trust dialog. Claude Code won't start a background session in a folder you haven't trusted.
+2. **Pick a permission mode.** Nobody is there to answer a prompt, so one prompt can hold the run until morning. Start in a mode that fits the work, such as auto mode (`claude --permission-mode auto`). Never pick one that bypasses permissions. For a queue of PRs, name the mode the PR owners get too, because each owner is a session of its own.
+3. **Send the contract, then type `/bg`.** The session moves to the background and keeps its permission mode and its loop. This session is the root of the run.
+4. **Leave the computer on and awake.** You can close the terminal.
+
+The root sets itself a done check, one command that passes only when your finish condition is true. When the root tries to finish, a hook runs that command and sends the root back to work with the output if it fails. The hook needs [Bun](https://bun.sh). Between turns the root can wait, and these wake it:
+
+- The `/loop` heartbeat. An hourly one can come up to 30 minutes late.
+- A watcher on an event, such as CI finishing.
+- A PR owner or verifier that stops working or gets stuck on a prompt.
+- Your reply.
+
+A shutdown or reboot stops every session, and nothing starts again by itself. Run `claude agents`, select the root, and reply to it:
+
+```text
+the computer restarted. continue the run.
+```
+
+The root starts its loop again if it's gone and continues its owners. Reply to the root only, because it restarts the rest. The same goes for calling a run off: tell the root, because `claude stop` on the root leaves its owners running.
+
+Every background session uses your quota like a session you sit in front of. A queue runs an owner and a verifier for each PR, so ten PRs can reach your limit long before morning. Start with a short queue.
 
 ## What the loop does all night
 
@@ -59,6 +83,14 @@ One change, one check, one log row, every iteration. Changes that didn't help ge
 
 ## The morning audit
 
+Start with the sessions. This lists them all, with the ones that need you at the top:
+
+```bash
+claude agents
+```
+
+If the run started PR owners, ask the root for `pstack-run status`, or run `scripts/pstack-run status` from the plugin's folder while you're in the repository. `claude plugin list --json` prints that folder as `installPath`. You get each owner and verifier with its branch, its state, and its worktree. Their records and decision trails are in `.audit/` in the repository's main checkout.
+
 [`/pstack-cc:show-me-your-work`](../../skills/show-me-your-work/SKILL.md) is what makes the run reviewable. Each row records the time, phase, decision, reason, an evidence pointer, and the result, in a TSV at `decisions.tsv` (or `.audit/<task-slug>.tsv` when several runs share a directory). It stays local by default. Commit it when the work is ambitious enough that a reviewer needs the trail to trust the result.
 
 When you're back, ask for the run in review form:
@@ -75,7 +107,7 @@ For a quick status instead of an audit, run [`/pstack-cc:ketchup`](../../skills/
 
 The contract above drives one task to one finish condition. Some nights hold more, a queue of independent changes or a whole program. Two playbooks and one skill scale the same trust up.
 
-[Autopilot-full](../../skills/poteto-mode/playbooks/autopilot-full.md) runs a queue of independent PRs to merged. Each PR gets one owner agent that carries it from build through merge, and no owner merges on its own verdict. A swarm of fresh verifiers checks the owner's code-ready head. A later rebase or minor fix gets one fresh verifier, and only new behavior or a large new diff calls the full swarm again. Only a clean verdict on the patch that merges authorizes the merge:
+[Autopilot-full](../../skills/poteto-mode/playbooks/autopilot-full.md) runs a queue of independent PRs to merged. Each PR gets one owner, a background session in its own worktree, that carries it from build through merge, and no owner merges on its own verdict. A swarm of fresh verifiers checks the owner's code-ready head. A later rebase or minor fix gets one fresh verifier, and only new behavior or a large new diff calls the full swarm again. Only a clean verdict on the patch that merges authorizes the merge:
 
 ```text
 /pstack-cc:poteto-mode full autopilot on this queue. each item is independent. i want them merged by morning.
@@ -105,7 +137,7 @@ Treat that session as a coordinator. It doesn't write code. It directs subagents
 
 A few habits help:
 
-- Several sessions can run side by side. The work stops when a session closes, so leave each terminal open until it finishes.
+- Several sessions can run side by side. Type `/bg` in each one, or leave its terminal open until it finishes, because an ordinary session stops when its terminal closes.
 - Load the related chats first with [`/pstack-cc:recall`](../../skills/recall/SKILL.md), finished ones included. They become context for the coordinator.
 - Give each PR a verification swarm before it merges, and let Autopilot-stack or Autopilot-full carry the queue.
 - Ask the coordinator for a plan backed by data, and have it answer open questions with prototypes before it asks you.
@@ -123,7 +155,7 @@ Every loop above still waits for you to start it. A scheduled or event-driven ru
 - Every stage can stop the line. Triage can decide the report is expected behavior, repro can fail to reproduce it, and the fixer can judge the change too risky. Each of those outcomes is useful, because it keeps bad work from reaching the next stage, where it costs more to undo.
 - Every stage hands over evidence. Repro attaches screenshots and video of the broken state, and the fix attaches before-and-after proof. A human can then check that the agent fixed the right thing before reading a line of code.
 
-pstack ships this as a dormant [automation pack](../../automations/benny/README.md) for Slack issue reports. One half triages each report. The other reproduces confirmed bugs and may prepare a small draft fix. Its setup isn't ready for Claude Code yet, so for now read it as a worked example of the two rules.
+pstack ships this as a dormant [automation pack](../../automations/benny/README.md) for Slack issue reports. One half triages each report. The other reproduces confirmed bugs and may prepare a small draft fix. Slack can't start Claude Code, so each half polls the channel, from a background session running `/loop` or from your own scheduler. The background form hasn't been tested live yet. To set it up, open Claude Code in the target repository and point it at [`FOR_AGENTS.md`](../../automations/benny/FOR_AGENTS.md). The second half runs your app and its own edits as you, and anyone who can post in the channel can set it off. A sandbox is on by default, but run that half in a virtual machine, a container, or a separate user account if you can, and protect your default branch on GitHub. The pack's README covers both.
 
 **Pitfall:** a duration is not a finish condition. "work on this for 4 hours" gives the agent nothing to check, and you'll wake up to four hours of motion instead of a result. Give `/loop` a predicate that can pass or fail.
 

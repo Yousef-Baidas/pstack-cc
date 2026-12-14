@@ -67,12 +67,22 @@ Pick something real but small, and describe it the way you'd describe it to a co
 
 Watch the todo list. Its first items are the matched playbook's steps copied in, the Feature playbook for this prompt.
 
-From here you can type normal follow-ups. The skill stays in the chat after you type it once. Type `/pstack-cc:poteto-mode` again when you start a new task, or if a long chat stops following it. To start a session that works this way from the first message, run this in your shell:
+From here you can type normal follow-ups. The skill stays in the chat after you type it once. Type `/pstack-cc:poteto-mode` again when you start a new task, or if a long chat stops following it.
+
+## Keep it on
+
+Installing pstack changes nothing until you type a command. To have `/pstack-cc:poteto-mode` on from the first message of one session, run this in your shell:
 
 ```bash
 claude --agent pstack-cc:poteto-agent
 ```
 
-That session runs on the agent's own model, Opus.
+That session runs on the agent's own model, Opus. To have it on in every new session, on whatever model the session uses, turn on the plugin's `router` option:
+
+```text
+/plugin configure pstack-cc@pstack-cc
+```
+
+Turn on **Keep poteto-mode on** in the dialog, then start a new session. Each new session is then told to read the skill before its first task. Run the same command to turn it off.
 
 Next: [Route work through `/pstack-cc:poteto-mode`](./02-poteto-mode.md).

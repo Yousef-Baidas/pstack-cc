@@ -103,7 +103,13 @@ Read every output yourself before accepting the verdict. If you disagree with th
 
 ## Build a bot UI with `make-bot-ui`
 
-One situational skill is for people who run a bot. [`/pstack-cc:make-bot-ui`](../../skills/make-bot-ui/SKILL.md) builds a small page whose buttons wake the bot over a webhook. It isn't ready to run in Claude Code yet, so this is what it's for, not something to type today. For example, you could swipe through a review queue and have each swipe ask the bot to act on that item. A server on your machine holds the webhook's sender key, so the key never reaches the browser or the chat. The skill also covers exposing the page on Tailscale.
+One situational skill is for people who run a bot. [`/pstack-cc:make-bot-ui`](../../skills/make-bot-ui/SKILL.md) builds a small page whose buttons wake a Claude Code bot on your computer. For example, you could click through a review queue and have each click ask the bot to act on that item:
+
+```text
+/pstack-cc:make-bot-ui a page for my review queue, with approve and reject buttons that update decisions.md
+```
+
+A server on your machine checks each click against a short list of actions, then starts one `claude -p` run that gets only the tools you name. The page has no login. It can stay on your computer, or go on your tailnet, where everyone whose device can reach your computer can click.
 
 **Pitfall:** don't edit a skill mid-task because it's misbehaving. Fix it in its own PR and keep the task moving. A skill edit that ships tangled into feature work is invisible to review and impossible to evaluate.
 

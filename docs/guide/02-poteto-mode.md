@@ -100,7 +100,7 @@ continue
 keep going until done
 ```
 
-Short works because the playbook holds the structure, and `/pstack-cc:poteto-mode` stays in the chat after you type it once. [Set up pstack](./01-setup.md#run-your-first-task) shows how to start a session with it on. Your words carry the intent, and the skill carries the rigor.
+Short works because the playbook holds the structure, and `/pstack-cc:poteto-mode` stays in the chat after you type it once. [Set up pstack](./01-setup.md#keep-it-on) shows how to have it on from the first message, in one session or in all of them. Your words carry the intent, and the skill carries the rigor.
 
 ## Switch tasks with "new task"
 
@@ -140,7 +140,7 @@ When you step away, say what done means and go:
 /pstack-cc:poteto-mode im stepping away. keep going until the migration check reports zero old callers. log your decisions.
 ```
 
-Work you'll review later routes through [`/pstack-cc:figure-it-out`](../../skills/figure-it-out/SKILL.md), which designs the run's phases and keeps a [`/pstack-cc:show-me-your-work`](../../skills/show-me-your-work/SKILL.md) decision log. [Run work while you sleep](./07-overnight.md) covers the full overnight contract.
+Work you'll review later routes through [`/pstack-cc:figure-it-out`](../../skills/figure-it-out/SKILL.md), which designs the run's phases and keeps a [`/pstack-cc:show-me-your-work`](../../skills/show-me-your-work/SKILL.md) decision log. Type `/bg` before you close the terminal, so the session keeps working in the background. [Run work while you sleep](./07-overnight.md) covers the full overnight contract.
 
 **Pitfall:** don't enumerate skills in your prompt ("use /pstack-cc:architect, then /pstack-cc:arena, then /pstack-cc:interrogate..."). The playbook already sequences them, and a hand-written sequence usually reorders or drops steps the playbook would have kept. Name a skill only when you want to override a specific choice.
 

@@ -122,7 +122,7 @@ You get an answer, a prompt to send, and the lines it came from. Nothing runs un
 im going to bed, keep going autonomously until every fixture passes. do not stop. keep a decision log i can audit in the morning.
 ```
 
-The full contract is on the [overnight page](./07-overnight.md). The short form works once the task and finish condition are already in the conversation.
+The full contract is on the [overnight page](./07-overnight.md). The short form works once the task and finish condition are already in the conversation. Type `/bg` after it, and you can close the terminal.
 
 ## Redirect a drifting run
 

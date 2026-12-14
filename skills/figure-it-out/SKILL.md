@@ -22,6 +22,8 @@ Ground first, then commit. Don't start the run until you can state:
 
 Present the framing and tradeoffs before committing to a long run. Reversible work proceeds (the [**never-block-on-the-human**](../principle-never-block-on-the-human/SKILL.md) principle skill), but a multi-hour run earns one checkpoint.
 
+If you hand the framing to a subagent, set `model` and `effort` on the `Agent` call from the `architect, blast-radius, multi-phase plan, figure-it-out framing, formal verification` line in `~/.claude/rules/pstack-models.md` (default `opus high`).
+
 ## Phase B: Design the workflow
 
 Decompose into atomic, independently-landable units. Sequence riskiest-unknown-first. Scaffold and verification come before features (the [**foundational-thinking**](../principle-foundational-thinking/SKILL.md) principle skill).

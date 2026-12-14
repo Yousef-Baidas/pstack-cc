@@ -49,7 +49,7 @@ tmux kill-session -t "$SESSION"
 For Node CLIs:
 
 ```bash
-NODE_OPTIONS="--inspect=127.0.0.1:0" tmux new-session -d -s "$SESSION" -- <node-cli-command>
+tmux new-session -d -s "$SESSION" -e NODE_OPTIONS="--inspect=127.0.0.1:0" -- <node-cli-command>
 ```
 
 Read the terminal output to find the inspector URL, then use Chrome DevTools-compatible tooling if profiling is needed.

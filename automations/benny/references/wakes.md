@@ -33,7 +33,7 @@ Notes hold facts you produced: URLs, timestamps, branch names, paths. Never copy
 
 ## Start of a wake
 
-1. Read the configuration. If a required value is missing or still a placeholder, stop.
+1. Read the configuration. If a value this role needs is missing or still a placeholder, stop. Triage does not need `control`.
 2. Confirm that every tool in `slack.read_tools` and `slack.post_tools`, and the tracker, are available. Load deferred tools first. If one is missing or asks for a login, stop without claiming anything. The next wake tries again.
 3. Read the source channel back to the later of `slack.start_after_ts` and `budgets.lookback_hours` ago, through every page. Keep only top-level reports later than `slack.start_after_ts`. Drop replies and channel events such as joins and topic changes.
 4. Pass the kept timestamps to `open`, oldest first. When it prints nothing and no follow-up is due, the wake is over. Say so in one line.

@@ -15,6 +15,7 @@ i want two claude code automations that work together in one slack issue channel
 
 ### automation 2: reproduce and fix confirmed bugs
 
+- off by default: i want this one off until i run it in a container, in a virtual machine or under a separate user account. only i say so, by filling in `reproduce_runs_in` in `.claude/benny/start`. never fill it in for me.
 - trigger: on each wake, i want this automation to look at the same top-level reports and pick up one that has the trusted triage marker in its original thread.
 - gates: i want it to stop when someone clearly owns the fix. if an existing pull request or merged commit may fix the report, i want verification instead of a competing change.
 - behavior: i want it to use my configured control adapter and feature map, reproduce the exact symptom twice through the real ui, and capture screenshots, video, and a read-only state cross-check.
@@ -35,7 +36,7 @@ i want two claude code automations that work together in one slack issue channel
 - i want pstack-cc used only for shared dependencies such as `why`, `tdd`, `unslop`, and the required principle skills, read as files from the folder in `pstack.root`.
 - i want each wake to read its committed operational file directly. i do not want copied excerpts or slash-skill discovery.
 - i keep user-owned configuration, feature maps, routing maps, and secrets outside `.claude/automations/benny/` so pack refreshes cannot overwrite them.
-- i want both automations to fail closed when channel coordinates, tracker access, the control adapter, or the feature map are missing or uncertain.
+- i want both automations to fail closed when channel coordinates or tracker access are missing or uncertain, and the second one also when the control adapter or the feature map is.
 - i want draft pull requests only. do not merge or deploy.
 
 ### my configuration
@@ -47,8 +48,9 @@ i want two claude code automations that work together in one slack issue channel
 - routing map: `<path or none>`
 - slack mcp server: `<name>`
 - triage identity: `<slack user id the server posts as>`
-- control skill: `<path of its SKILL.md>`
-- feature map: `<committed same-repo path outside the copied pack, or behavior to paraphrase>`
+- where the reproduce role runs: off, until i fill in `reproduce_runs_in` myself
+- control skill, once reproduce is on: `<path of its SKILL.md>`
+- feature map, once reproduce is on: `<committed same-repo path outside the copied pack, or behavior to paraphrase>`
 - models: `<triage, reproduce, readers, code, media review>`, or the defaults
 - how each role runs: `<background /loop, or claude -p from a scheduler>`
 - status emoji strings: `<seen, reproducing, reproduced, blocked, fixing, failed, pull request opened>`

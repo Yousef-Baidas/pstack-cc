@@ -157,7 +157,7 @@ Hardware prompts, operating-system permission dialogs, device-only APIs, and una
 
 ## Setup check
 
-Before starting the reproduce role, run one harmless adapter check:
+Once the operator has filled in `reproduce_runs_in` in `.claude/benny/start`, and before starting the reproduce role, run one harmless adapter check:
 
 1. Bring up the app.
 2. Confirm the stable app marker.

@@ -54,6 +54,8 @@ routing:
   allow_feature_owner_ping: false
   allow_confirmed_regression_author_ping: false
 
+# Only the reproduce role uses this. That role is off until the operator fills
+# in reproduce_runs_in in .claude/benny/start.
 control:
   skill_path: ".claude/skills/control-target-app/SKILL.md"
   feature_map_path: ".claude/benny/feature-map.md"

@@ -1,6 +1,6 @@
 # benny
 
-benny gives you two claude code automations for slack issue reports. one triages each report. the other reproduces confirmed bugs and may prepare a small draft fix.
+benny gives you two claude code automations for slack issue reports. one triages each report. the other reproduces confirmed bugs and may prepare a small draft fix. the second one is [off by default](#before-you-turn-on-reproduce).
 
 the files in this directory are dormant setup and automation sources. they do not appear as slash skills.
 
@@ -13,7 +13,7 @@ slack can't start claude code, so each role polls your channel on this machine. 
 | **default** | `.claude/benny/start triage` starts a background session running `/loop 5m` | the machine stays on. nothing else to install, and wakes of a role never overlap |
 | scheduler | `.claude/benny/start triage --once` runs one `claude -p` wake and exits | you already use systemd timers, launchd or cron, want benny back after a reboot without you, or want a fresh context for each wake |
 
-`reproduce` takes the same two forms. pick one form per role and run each role on one machine.
+`reproduce` takes the same two forms once you have turned it on. pick one form per role and run each role on one machine.
 
 an idle wake still costs a model call every five minutes. raise `wake` in `.claude/benny/start` if that is too much.
 
@@ -32,14 +32,15 @@ an idle wake still costs a model call every five minutes. raise `wake` in `.clau
 4. fill in your own configuration with setup. it lives outside the copied pack, in `.claude/benny/`.
 5. approve posting to your channel when setup asks. until then benny posts nothing.
 6. commit `.claude/automations/benny/`, `.claude/agents/benny-*.md`, `.claude/benny/` and `.mcp.json` to the default branch through your normal review, and keep the checkout on a branch that has them.
-7. send a harmless test report, run one `--once` wake of each role, and verify every source-channel post stays in the original thread. then start both roles.
+7. send a harmless test report, run one `--once` wake of triage, and of reproduce if you turned it on. verify every source-channel post stays in the original thread. then start the roles you tested.
 
 ## keep it running
 
-- **check:** `claude agents` lists `benny-triage` and `benny-reproduce`. `claude logs <id>` shows what the last wakes did.
+- **check:** `claude agents` lists `benny-triage`, and `benny-reproduce` if you run it. `claude logs <id>` shows what the last wakes did.
 - **stop:** `claude stop <id>`, or remove the scheduler entry.
-- **after a reboot, or every 30 days:** a `/loop` ends at both. run `.claude/benny/start triage` and `.claude/benny/start reproduce` again. reports posted in between are picked up, up to `budgets.lookback_hours` back.
-- **after a pstack-cc update:** check that `pstack.root` still exists, in `configuration.yaml` and both settings files. run setup again to update the copied pack. setup never overwrites `.claude/benny/`, so compare `start` and both settings files there with the new [`templates`](./templates/) and copy over what changed. then start both roles again.
+- **after a reboot, or every 30 days:** a `/loop` ends at both. run `.claude/benny/start triage` again, and `.claude/benny/start reproduce` if you turned it on. reports posted in between are picked up, up to `budgets.lookback_hours` back.
+- **after a pstack-cc update:** check that `pstack.root` still exists, in `configuration.yaml` and both settings files. run setup again to update the copied pack. setup never overwrites `.claude/benny/`, so compare `start` and both settings files there with the new [`templates`](./templates/) and copy over what changed. then stop the roles that are running and start them again.
+- **if your `start` has no `reproduce_runs_in` line:** it is from before reproduce was off by default, and it still starts that role without asking. stop `benny-reproduce` with `claude stop <id>` and remove its scheduler entry. copy the `reproduce_runs_in` line and the check that reads it from the new [`start.example.sh`](./templates/start.example.sh), and leave the value empty until you have done what the next section says.
 - **leftovers:** what an interrupted run left in the worktree is moved to `.git/benny/left/` in the main checkout. nothing ever cleans that folder up. delete what you don't need.
 - **twice on the same report:** can't happen through a restart or overlap. [`wakes.md`](./references/wakes.md) explains the claims. finished reports are remembered in `state.directory`; you may delete entries older than the lookback.
 
@@ -47,13 +48,20 @@ when a scheduler starts `--once` while that role is still running, `start` skips
 
 ## before you turn on reproduce
 
-triage only reads. **reproduce runs code on this machine as you.** it edits the repository and then runs your app and tests with those edits, and it can check out and run a pull request. the report that sets this off can come from anyone who can post in the channel. whatever your account can read, change or reach, that code could too.
+triage only reads. **reproduce is off by default, because it runs code on the machine it is on, as the user who started it.** it edits the repository and then runs your app and tests with those edits, and it can check out and run a pull request. the report that sets this off can come from anyone who can post in the channel. whatever that account can read, change or reach, that code could too. the sandbox below limits this, but only its author has tested its latest rules.
 
-- **best:** run the reproduce role in a virtual machine or container, or under a separate user account, that holds only this repository and credentials made for benny.
-- **at least:** keep the [bash sandbox](https://code.claude.com/docs/en/sandboxing) that the reproduce settings turn on. commands can then write only in the worktree, the artifact folder and temporary folders, reach no network host you haven't listed, and not read your ssh keys, `gh` login or github token variables. it needs `bubblewrap` and `socat` on linux, and the role won't start without it. anthropic says it is not a security boundary: most other files stay readable, and excluded commands run outside it.
+to turn it on:
+
+1. make a container, a virtual machine or a separate user account that holds only this repository and credentials made for benny.
+2. get a checkout with your `.claude/benny/` in it there, and set `reproduce_runs_in` in its `start` to `container`, `vm` or `separate-user`. with anything else, `start reproduce` refuses, with or without `--once`.
+3. run setup there. it makes the paths in `start` and the settings files right for that place, and does the steps it skipped while the role was off.
+
+the setting is your word. benny can't tell for certain where it runs, so nothing checks it, and setup never fills it in for you. `start` is committed, so other checkouts get the value too: run `start reproduce` only in the place you made for it.
+
+- **the sandbox stays on as well.** it doesn't replace any of the places above. keep the [bash sandbox](https://code.claude.com/docs/en/sandboxing) that the reproduce settings turn on. commands can then write only in the worktree, the artifact folder and temporary folders, reach no network host you haven't listed, and not read your ssh keys, `gh` login or github token variables. it needs `bubblewrap` and `socat` on linux, and the role won't start without it. anthropic says it is not a security boundary: most other files stay readable, and excluded commands run outside it.
 - **what the sandbox leaves open:** the files in the `benny-reproduce` worktree are whatever the last test run made of them. test runs can't write to `.git`, because the reproduce settings deny it. keep that entry: [`repo`](./scripts/repo), which runs outside the sandbox, trusts what is in there. `repo` runs no hook, filter or nested repository from the worktree. your own git has no such care, so don't run git, your editor or a build in that worktree. ignored files, such as installed dependencies, and the contents of submodules stay from one report to the next, so one test run can affect a later one.
-- if your app can't run in the sandbox, use a separate machine or user. don't just turn the sandbox off.
-- if neither is acceptable, run triage alone. it works without the second role.
+- **in an unprivileged container** on linux, `bubblewrap` can't start by itself. claude code's `sandbox.enableWeakerNestedSandbox` setting gets around that and shows sandboxed commands more about the container's processes. [anthropic says](https://code.claude.com/docs/en/sandboxing#bubblewrap-fails-to-start-inside-a-container) to use it only when the container itself is the isolation you need.
+- if your app can't run in the sandbox, or you have none of these places, run triage alone. it works without the second role. don't turn the sandbox off.
 
 protect your default branch on github, with required reviews and no bypass for the account benny uses. the rules below are checks on command text, not a wall, and only github can refuse a push for certain.
 

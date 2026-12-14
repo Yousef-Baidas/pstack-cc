@@ -230,7 +230,7 @@ describe("closed enum parsing", () => {
   });
 });
 
-it("annotates Bugbot threads with distinct review-pass counts", () => {
+it("annotates review-bot threads with distinct review-pass counts", () => {
   const response = {
     data: {
       repository: {
@@ -291,8 +291,46 @@ it("annotates Bugbot threads with distinct review-pass counts", () => {
   };
   const threads = buildReviewThreads(parseReviewThreadPage(response).threads);
   expect(threads).toHaveLength(2);
-  expect(threads.map((thread) => thread.isBugbot)).toEqual([true, true]);
-  expect(threads.map((thread) => thread.bugbotReviewPasses)).toEqual([3, 3]);
+  expect(threads.map((thread) => thread.isReviewBot)).toEqual([true, true]);
+  expect(threads.map((thread) => thread.reviewBotPasses)).toEqual([3, 3]);
+});
+
+it.each([
+  ["Bot", "claude", true],
+  ["User", "claude", false],
+  ["Bot", "dependabot", false],
+])("recognises a %s named %s as a review bot: %p", (type, login, expected) => {
+  const page = parseReviewThreadPage({
+    data: {
+      repository: {
+        pullRequest: {
+          reviewThreads: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: [
+              {
+                id: "one",
+                isResolved: false,
+                comments: {
+                  nodes: [
+                    {
+                      body: "Important: this drops the last row",
+                      createdAt: "now",
+                      path: "a.ts",
+                      line: 1,
+                      author: { __typename: type, login },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
+  });
+  expect(buildReviewThreads(page.threads)).toMatchObject([
+    { isReviewBot: expected, reviewBotPasses: expected ? 1 : 0 },
+  ]);
 });
 
 describe("review thread pagination", () => {
@@ -300,6 +338,7 @@ describe("review thread pagination", () => {
     id,
     firstComment: {
       authorLogin: "someone",
+      authorIsBot: false,
       body: "please fix",
       path: "a.ts",
       line: 1,
@@ -344,11 +383,12 @@ describe("review thread pagination", () => {
     expect(reader.calls).toEqual(["reviewThreadPage:null"]);
   });
 
-  it("counts Bugbot review passes across every page", async () => {
-    const bugbot = (id: string, runId: string) => ({
+  it("counts review-bot passes across every page", async () => {
+    const botThread = (id: string, runId: string) => ({
       id,
       firstComment: {
         authorLogin: "bugbot",
+        authorIsBot: true,
         body: `RUN_ID: ${runId}`,
         path: "a.ts",
         line: 1,
@@ -358,12 +398,12 @@ describe("review thread pagination", () => {
     });
     const reader = fakeReader({
       threadPages: [
-        { threads: [bugbot("one", "run-1")], endCursor: "next" },
-        { threads: [bugbot("two", "run-2")], endCursor: null },
+        { threads: [botThread("one", "run-1")], endCursor: "next" },
+        { threads: [botThread("two", "run-2")], endCursor: null },
       ],
     });
     const threads = await resolveReviewThreads(reader, context);
-    expect(threads.map((item) => item.bugbotReviewPasses)).toEqual([2, 2]);
+    expect(threads.map((item) => item.reviewBotPasses)).toEqual([2, 2]);
   });
 
   it("drops resolved threads from later pages too", async () => {

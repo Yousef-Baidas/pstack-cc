@@ -16,7 +16,7 @@
       "Bash(gh pr diff *)",
       "Read(/{{ARTIFACT_DIRECTORY}}/**)",
       "Edit(/{{ARTIFACT_DIRECTORY}}/**)",
-      "Edit(*)",
+      "Edit(/{{REPO}}/.claude/worktrees/benny-reproduce/**)",
       "Bash({{CONTROL_COMMAND}} *)",
       "Bash({{TEST_COMMAND}} *)",
       "Bash(gh pr checkout *)",

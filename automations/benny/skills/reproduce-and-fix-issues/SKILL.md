@@ -10,12 +10,14 @@ Act only on a trusted triage marker in the source thread. Reproduce the exact sy
 
 Load the external Benny configuration named in the wake's prompt. If the config, required tools, control adapter, or completed feature map is missing, fail closed.
 
-Pick up reports, claim them, and recover interrupted ones as [`../../references/wakes.md`](../../references/wakes.md) says. This role has two stages, each with its own claim:
+Pick up reports, claim them, and recover interrupted ones as [`../../references/wakes.md`](../../references/wakes.md) says. Read the control adapter and the feature map before claiming anything. If the adapter is absent or lacks a capability from section 5, no report can be reproduced: stop the wake, claim nothing, and name what is missing.
+
+This role has two stages, each with its own claim:
 
 1. `fix`, sections 11 to 14. Due for a report that `list reproduce` shows as `reproduced` at least `budgets.rejection_window_minutes` ago and that `open fix` still offers.
 2. `reproduce`, sections 1 to 10. Due for a report that `open reproduce` offers and whose thread holds a trusted marker.
 
-Handle one report per wake, a due fix first. Then do the follow-ups in section 15 and stop.
+Take one report through repro or fix per wake, a due fix first. Reports that only need closing as `not for repro` don't count. Then do the follow-ups in section 15 and stop.
 
 This session runs in its own worktree, `benny-reproduce`. At the start of each claim, run `git status`. Uncommitted changes are what an interrupted attempt left: commit them on the branch that is checked out, or on a new one under `repository.branch_prefix`, and never discard them. Then run `git fetch origin` and switch to the revision you need with `git switch --detach`.
 
@@ -114,7 +116,7 @@ An artifact may come from the thread, tracker issue, repository history, or pull
 
 If a person owns the work but has not produced an artifact, finish as `owned by a person`. Do not race them.
 
-A branch or pull request under `repository.branch_prefix` for this report is this role's own earlier attempt, not an existing artifact.
+A branch or pull request under `repository.branch_prefix` for this report is this role's own earlier attempt, not an existing artifact. One opened for another report with the same tracker issue is an existing artifact.
 
 ## 4. Open an optional operations thread
 
@@ -141,7 +143,7 @@ If no operations channel is configured, keep detailed status in the wake's outpu
 
 Read `references/control-adapter.md` and the completed map at `control.feature_map_path`, then read and follow the skill at `control.skill_path`.
 
-Find the feature-map section that matches the reported user path. Read it before driving the app. If no section covers the feature, mark the run blocked instead of inventing a path or selector.
+Find the feature-map section that matches the reported user path. Read it before driving the app. If no section covers the feature, finish as `blocked` instead of inventing a path or selector.
 
 Require all seven capabilities:
 
@@ -153,7 +155,7 @@ Require all seven capabilities:
 6. Start and stop a screen recording.
 7. Clean up processes, sessions, profiles, and temporary data.
 
-If the adapter is absent or any required capability is missing, mark the operations status as blocked and finish as `blocked`. Do not pretend a screenshot, unit test, state mutation, or source reading is a UI repro.
+If bring-up fails or the mapped feature cannot be driven, mark the operations status as blocked and finish as `blocked`. Do not pretend a screenshot, unit test, state mutation, or source reading is a UI repro.
 
 ## 6. Study the report
 
@@ -227,7 +229,7 @@ For a confirmed repro, run the source preflight and post at most one unprompted 
 
 Attach evidence only when the configured Slack action keeps it inside the same source thread and the organization's retention policy allows it.
 
-Finish the `reproduce` stage as `reproduced`, `could not reproduce` or `blocked`. Note the exact steps, the discriminating state, the baseline revision and the artifact folder first, because the fix stage may run in a new session.
+Finish the `reproduce` stage as `reproduced`, `could not reproduce` or `blocked`. Before that, put the exact steps, the discriminating state and the baseline revision in the note saved with the artifacts, because the fix stage may run in a new session.
 
 The rejection window runs between wakes: the fix stage is not due until `budgets.rejection_window_minutes` after a `reproduced` finish. When it starts, read the thread first. If a person shows that the setup or interpretation was wrong, correct the repro once inside the fix stage. If it no longer reproduces, finish the fix stage as `repro rejected`.
 

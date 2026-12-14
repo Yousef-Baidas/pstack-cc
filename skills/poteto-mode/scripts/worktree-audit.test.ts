@@ -330,6 +330,120 @@ describe("a path written from the home folder", () => {
   });
 });
 
+describe("a git operation in progress", () => {
+  // Where it can, a case leaves HEAD merged into main and the files clean, so
+  // that only the operation keeps the worktree from being safe.
+  function commit(cwd: string, file: string, text: string): void {
+    writeFileSync(join(cwd, file), text);
+    git(cwd, "add", file);
+    git(cwd, "commit", "-q", "-m", file + " " + text);
+  }
+
+  // Runs a git command that stops halfway.
+  function stop(cwd: string, args: string[], env = {}): void {
+    const run = spawnSync("git", args, { cwd, env: { ...environment(), ...env }, encoding: "utf8" });
+    if (run.error) throw run.error;
+  }
+
+  function expectUnknown(worktree: string, operation: string): Row | undefined {
+    const { rows, stderr } = audit();
+    expect(rows).toMatchObject([{ bucket: UNKNOWN, worktree }]);
+    expect(stderr).toContain(worktree + " has a " + operation + " in progress");
+    return rows[0];
+  }
+
+  function pausedRebase(): string {
+    const worktree = addWorktree("plain");
+    commit(worktree, "topic", "1");
+    commit(repo, "main", "1");
+    stop(worktree, ["rebase", "-i", "main"], { GIT_SEQUENCE_EDITOR: "sed -i.bak '1s/^/break\\n/'" });
+    return worktree;
+  }
+
+  it("is unknown for a paused rebase", () => {
+    expect(expectUnknown(pausedRebase(), "rebase")).toMatchObject({ dirty: "clean", merged: "YES" });
+  });
+
+  it("shows the open PR of the branch being rebased", () => {
+    const worktree = pausedRebase();
+    fakeTool("gh", `echo '[{"number":7,"state":"OPEN","headRefName":"topic"}]'`);
+    expect(expectUnknown(worktree, "rebase")).toMatchObject({ pr: "#7/open" });
+  });
+
+  it("is unknown for a paused rebase of a detached HEAD", () => {
+    const worktree = addWorktree("plain");
+    git(worktree, "checkout", "-q", "--detach");
+    stop(worktree, ["rebase", "--force-rebase", "-x", "false", "--root"]);
+    expect(expectUnknown(worktree, "rebase")).toMatchObject({ pr: "-" });
+  });
+
+  it.each(["--merge", "--apply"])("is unknown for a rebase %s with a conflict", (backend) => {
+    const worktree = addWorktree("plain");
+    commit(worktree, "file", "topic");
+    commit(repo, "file", "main");
+    stop(worktree, ["rebase", backend, "main"]);
+    expect(expectUnknown(worktree, "rebase")?.dirty).toStartWith("wip:");
+  });
+
+  it("is unknown for a merge, with or without a conflict", () => {
+    const worktree = addWorktree("plain");
+    git(repo, "checkout", "-q", "-b", "other");
+    commit(repo, "file", "other");
+    git(repo, "checkout", "-q", "main");
+    git(worktree, "merge", "-q", "--no-ff", "--no-commit", "-s", "ours", "other");
+    expect(expectUnknown(worktree, "merge")).toMatchObject({ dirty: "clean", merged: "YES" });
+    git(worktree, "merge", "--abort");
+    expect(bucket()).toBe("safe");
+    commit(worktree, "file", "topic");
+    stop(worktree, ["merge", "other"]);
+    expectUnknown(worktree, "merge");
+  });
+
+  it("is unknown for git am", () => {
+    const worktree = addWorktree("plain");
+    commit(repo, "file", "1");
+    commit(repo, "file", "2");
+    git(repo, "format-patch", "-q", "-1", "-o", root);
+    stop(worktree, ["am", join(root, "0001-file-2.patch")]);
+    expect(expectUnknown(worktree, "git am")).toMatchObject({ dirty: "clean", merged: "YES" });
+  });
+
+  it.each(["cherry-pick", "revert"])("is unknown for a %s", (operation) => {
+    commit(repo, "file", "1");
+    commit(repo, "file", "2");
+    commit(repo, "file", "3");
+    const worktree = addWorktree("plain");
+    // Both stop on a conflict. Resolving it to what HEAD has leaves clean files.
+    stop(worktree, [operation, "main~1"]);
+    git(worktree, "checkout", "-q", "HEAD", "--", "file");
+    expect(expectUnknown(worktree, operation)).toMatchObject({ dirty: "clean", merged: "YES" });
+  });
+
+  it("is unknown between two picks", () => {
+    commit(repo, "file", "1");
+    commit(repo, "file", "2");
+    commit(repo, "file", "3");
+    const worktree = addWorktree("plain");
+    stop(worktree, ["cherry-pick", "main~1", "main~2"]);
+    git(worktree, "checkout", "-q", "HEAD", "--", "file");
+    git(worktree, "update-ref", "-d", "CHERRY_PICK_HEAD");
+    expect(expectUnknown(worktree, "cherry-pick or revert")).toMatchObject({ dirty: "clean", merged: "YES" });
+  });
+
+  it("does not blame another worktree", () => {
+    const busy = pausedRebase();
+    const free = addWorktree("free", "free");
+    const buckets = new Map(audit().rows.map((row) => [row.worktree, row.bucket]));
+    expect(buckets).toEqual(new Map([[busy, UNKNOWN], [free, "safe"]]));
+  });
+
+  it("is unknown when git cannot name its folder", () => {
+    addWorktree("plain");
+    fakeTool("git", 'case "$*" in "-C "*--absolute-git-dir*) exit 128 ;; esac\nexec ' + Bun.which("git") + ' "$@"');
+    expect(bucket()).toBe(UNKNOWN);
+  });
+});
+
 describe("a locked worktree", () => {
   it.each([[], ["--reason", "agent\nrunning"]])("is unknown, with a warning", (...reason) => {
     const free = addWorktree("free", "free");

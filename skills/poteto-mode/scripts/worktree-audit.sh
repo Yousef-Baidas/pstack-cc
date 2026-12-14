@@ -5,8 +5,9 @@
 # deletes anything; deletion stays a human-gated step in the playbook.
 #
 # BUCKET is "unknown, check by hand" when an input that decides it could not be
-# read, or when the worktree is locked. stderr says which. Needs git 2.36 or
-# newer, jq, rg and gh.
+# read, when the worktree is locked, or when a rebase, merge, git am, cherry-pick
+# or revert is in progress there. stderr says which. Needs git 2.36 or newer, jq,
+# rg and gh.
 #
 # LAST_CHAT counts chats started in the main worktree, in the worktree itself, or
 # in a subfolder of either. A chat started anywhere else is not seen. It may write
@@ -245,6 +246,23 @@ while IFS= read -r -d '' line; do
 		dirty="wip:$(printf '%s\n' "$porcelain" | grep -cv '^??')"
 	else dirty="scratch:$(printf '%s\n' "$porcelain" | grep -c '^??')"; fi
 
+	# Git keeps the state of a paused or conflicted operation in the worktree's own
+	# git folder. A conflict in a rebase also sets CHERRY_PICK_HEAD, and a series of
+	# picks or reverts can stop with only sequencer/ left.
+	busy=""; gitdir=""
+	if [ -n "$head" ]; then
+		if ! gitdir=$(git -C "$wt" rev-parse --absolute-git-dir 2>/dev/null); then
+			warn "cannot check for a rebase or merge in $name"; known=no
+		elif [ -e "$gitdir/rebase-apply/applying" ]; then busy="git am"
+		elif [ -e "$gitdir/rebase-merge" ] || [ -e "$gitdir/rebase-apply" ]; then busy=rebase
+		elif [ -e "$gitdir/MERGE_HEAD" ]; then busy=merge
+		# These two are refs, so they are not files in every ref format.
+		elif git -C "$wt" rev-parse --verify --quiet CHERRY_PICK_HEAD >/dev/null 2>&1; then busy=cherry-pick
+		elif git -C "$wt" rev-parse --verify --quiet REVERT_HEAD >/dev/null 2>&1; then busy=revert
+		elif [ -e "$gitdir/sequencer" ]; then busy="cherry-pick or revert"; fi
+		[ -z "$busy" ] || warn "$name has a $busy in progress"
+	fi
+
 	# The full ref, since --short adds heads/ when a tag has the same name.
 	branch=$(git -C "$wt" symbolic-ref --quiet HEAD 2>/dev/null); branch=${branch#refs/heads/}
 	if [ -z "$head" ]; then branch=""; remote="?"
@@ -254,6 +272,12 @@ while IFS= read -r -d '' line; do
 			&& remote=pushed \
 			|| remote="ahead$(git -C "$wt" rev-list --count "origin/$branch..HEAD" 2>/dev/null)"
 	else remote=no-remote; fi
+
+	# A rebase detaches HEAD and keeps the name of the branch it will move.
+	if [ "$busy" = rebase ] && [ -z "$branch" ]; then
+		branch=$(cat "$gitdir/rebase-merge/head-name" "$gitdir/rebase-apply/head-name" 2>/dev/null)
+		case "$branch" in refs/heads/*) branch=${branch#refs/heads/} ;; *) branch="" ;; esac
+	fi
 
 	# An open PR wins over a newer closed one from the same branch.
 	pr="-"
@@ -294,14 +318,15 @@ while IFS= read -r -d '' line; do
 	fi
 	recent=$([ "$last_ts" -gt 0 ] 2>/dev/null && [ $(( (now - last_ts) / 86400 )) -le 4 ] && echo yes || echo no)
 
-	case "$dirty" in wip:*) bucket=hold-wip ;; *)
+	if [ -n "$busy" ]; then bucket="unknown, check by hand"
+	else case "$dirty" in wip:*) bucket=hold-wip ;; *)
 		case "$pr" in */open) bucket=hold-open-pr ;; *)
 			if [ "$recent" = yes ]; then bucket=verify-recent-chat
 			elif [ "$known" = no ]; then bucket="unknown, check by hand"
 			elif [ "$merged" = YES ] || [ "$pr" != "-" ]; then bucket=safe
 			else bucket=review; fi ;;
 		esac ;;
-	esac
+	esac; fi
 
 	printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
 		"${size:-?}" "$age" "$merged" "$dirty" "$remote" "$pr" "$last" "$bucket" "$name"

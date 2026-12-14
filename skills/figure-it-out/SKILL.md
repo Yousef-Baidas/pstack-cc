@@ -37,7 +37,7 @@ Then execute the design. Add its steps to the todo list as concrete items betwee
 
 ## Phase C: Run the loop
 
-When the operator leaves the run unattended, set it up with steps 1 and 2 of the [**Autonomous run**](../poteto-mode/playbooks/autonomous-run.md) playbook first (the background session, the done check and the wake mechanism), and end it with step 6. The Phase A predicate is the exit condition.
+When the operator leaves the run unattended, set it up with steps 1 and 2 of the [**Autonomous run**](../poteto-mode/playbooks/autonomous-run.md) playbook first (the background session, the done check and the wake mechanism), and end it with step 6 after Phase E. The Phase A predicate is the exit condition.
 
 Each unit is an experiment. State the hypothesis, make the smallest change, measure against the predicate on the real artifact, keep it if it advanced, revert it if it didn't. Apply the [**sequence-verifiable-units**](../principle-sequence-verifiable-units/SKILL.md) principle skill, verifying each unit before starting the next instead of batching checks at the end.
 

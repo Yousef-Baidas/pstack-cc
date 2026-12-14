@@ -84,9 +84,7 @@ const EXCEPTIONS = [
 
 // Not ported yet. These still hold Cursor terms; delete each line when its
 // files are done.
-const PENDING = [
-  { prefix: "automations/benny/", reason: "Phase 4" },
-];
+const PENDING = [];
 
 const args = process.argv.slice(2);
 const unknown = args.find((arg) => arg !== "--strict");

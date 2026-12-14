@@ -5,6 +5,8 @@ import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
 const SCRIPT = join(import.meta.dir, "pstack-run");
+// HOOK_SH="busybox sh" runs the hook tests under another shell.
+const HOOK_SH = (process.env["HOOK_SH"] ?? "/bin/sh").split(" ");
 const SESSION = "11111111-2222-3333-4444-555555555555";
 
 // Stands in for claude: keeps its agent list in agents.json and logs every call's arguments.
@@ -23,6 +25,7 @@ if (args[0] === "agents") {
 } else if (args[0] === "stop") {
   save(load().map(({ pid, status, ...agent }) => agent.id === args[1] ? { ...agent, state: "done" } : { pid, status, ...agent }));
 } else if (args[0] === "--bg") {
+  if (has("untrusted-dir")) { console.error("Added folder not trusted: /s. Leave out its --add-dir or trust it."); process.exit(1); }
   if (has("untrusted")) { console.error("Workspace not trusted"); process.exit(1); }
   const name = args[args.indexOf("--worktree") + 1];
   const made = spawnSync("git", ["worktree", "add", "-q", "-b", "worktree-" + name, ".claude/worktrees/" + name]);
@@ -168,6 +171,26 @@ describe("start", () => {
     expect(result.code).toBe(1);
     expect(result.err).toContain("Workspace not trusted");
     expect(rows("a.tsv")).toHaveLength(1);
+  });
+
+  it("keeps a folder it creates out of git, and leaves an existing folder alone", async () => {
+    await start("a");
+    expect(readFileSync(join(repo, ".audit", ".gitignore"), "utf8")).toBe("*\n");
+    expect(git("status", "--porcelain", "--", ".audit")).toBe("");
+    writeFileSync(join(repo, ".audit", ".gitignore"), "mine\n");
+    await start("b");
+    expect(readFileSync(join(repo, ".audit", ".gitignore"), "utf8")).toBe("mine\n");
+    const existing = join(root, "existing");
+    mkdirSync(existing);
+    expect((await start("c", "--dir", existing)).code).toBe(0);
+    expect(existsSync(join(existing, ".gitignore"))).toBe(false);
+  });
+
+  it("says what to do about an untrusted --dir", async () => {
+    flag("untrusted-dir");
+    const result = await start("a", "--dir", join(root, "store"));
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("Leave out --dir to use .audit");
   });
 
   it("says so and records the short id when the full id can't be found", async () => {
@@ -336,7 +359,7 @@ describe("wait", () => {
     setAgent({ state: "working", status: "idle" });
     expect((await pstack("wait", "--timeout", "0.01")).code).toBe(124);
     const turnEnds = (input: object) => {
-      const result = Bun.spawnSync(["/bin/sh", join(ROOT, "hooks/stop.sh")], {
+      const result = Bun.spawnSync([...HOOK_SH, join(ROOT, "hooks/stop.sh")], {
         env: { ...env, PSTACK_ROLE: "owner", CLAUDE_CODE_SESSION_ID: "abc00000-full" },
         stdin: Buffer.from(JSON.stringify(input)),
       });
@@ -373,7 +396,7 @@ describe("Stop hook", () => {
   const IDLE = { session_id: SESSION, hook_event_name: "Stop", stop_hook_active: false, background_tasks: [], session_crons: [] };
 
   function hook(input: unknown, more: Record<string, string> = {}) {
-    const result = Bun.spawnSync(["/bin/sh", join(ROOT, "hooks/stop.sh")], {
+    const result = Bun.spawnSync([...HOOK_SH, join(ROOT, "hooks/stop.sh")], {
       cwd: repo,
       env: { ...env, ...more },
       stdin: Buffer.from(typeof input === "string" ? input : JSON.stringify(input)),
@@ -468,7 +491,7 @@ describe("Stop hook", () => {
 
 describe("router hook", () => {
   function router(more: Record<string, string>, input: object = { hook_event_name: "SessionStart", source: "startup" }) {
-    const result = Bun.spawnSync(["/bin/sh", join(ROOT, "hooks/session-start.sh")], {
+    const result = Bun.spawnSync([...HOOK_SH, join(ROOT, "hooks/session-start.sh")], {
       env: { PATH: "/usr/bin:/bin", ...more },
       stdin: Buffer.from(JSON.stringify(input)),
     });

@@ -36,8 +36,9 @@ pstack-run done-check clear --reason <text>
 pstack-run done-check show
 
 <folder> holds one record file per branch, <branch with / as ->.tsv, and defaults to .audit
-in this checkout. Sessions get it as --add-dir, so Claude Code refuses to start one while the
-operator has not trusted the folder. A branch name picks the newest session on that branch.`;
+in this checkout. A folder pstack-run creates gets a .gitignore of *. Use --dir only for a
+folder the operator has already trusted, or Claude Code refuses to start the session.
+A branch name picks the newest session on that branch.`;
 
 const ROOT = dirname(import.meta.dir);
 const WORKER = join(ROOT, "skills", "poteto-mode", "worker.md");
@@ -428,7 +429,8 @@ async function start(args: string[], claudeFlags: string[]): Promise<number> {
 
     const brief = kickoff({ branch, exists: hasBranch(branch), sha, ports, folder, role, prompt });
     checkSize(brief);
-    mkdirSync(folder, { recursive: true });
+    // An unattended run must not dirty the operator's checkout. A folder that was there keeps its own rules.
+    if (mkdirSync(folder, { recursive: true })) writeFileSync(join(folder, ".gitignore"), "*\n", { flag: "wx" });
     // The header goes in before the session can write, so two writers can't both add one.
     if (!existsSync(file)) copyFileSync(join(LOG_DIR, "references", "decision-log-template.tsv"), file, COPYFILE_EXCL);
 
@@ -442,8 +444,13 @@ async function start(args: string[], claudeFlags: string[]): Promise<number> {
     // The prompt comes right after --bg, where no flag that takes a list can swallow it.
     const launched = run(["claude", "--bg", brief, "--worktree", name, "--name", name, ...sessionFlags(session, folder)], top);
     const id = /backgrounded · ([0-9a-f]+)/.exec(launched.out)?.[1];
-    if (launched.code !== 0 || !id)
-      throw new Error("claude did not start the session" + (launched.code === 0 ? ", or it did not print an id. Look for " + name + " in claude agents" : "") + ":\n" + (launched.err + launched.out).trim());
+    if (launched.code !== 0 || !id) {
+      const said = (launched.err + launched.out).trim();
+      throw new Error(
+        "claude did not start the session" + (launched.code === 0 ? ", or it did not print an id. Look for " + name + " in claude agents" : "") + ":\n" + said +
+          (said.includes("Added folder not trusted") ? "\nLeave out --dir to use .audit in this checkout. --dir is only for a folder the operator has already trusted." : "")
+      );
+    }
 
     let full = "";
     for (const deadline = Date.now() + LOOKUP_MS; ; await Bun.sleep(500)) {

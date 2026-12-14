@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+// Fails when a Cursor-only name is back in the tree.
+//
+// Usage: check-no-cursor-terms [--strict]
+//   --strict also fails on the files in PENDING.
+"use strict";
+
+const { execFileSync } = require("node:child_process");
+const { lstatSync, readFileSync } = require("node:fs");
+const { join } = require("node:path");
+
+const ROOT = join(__dirname, "..");
+
+// These have to name Cursor.
+const SKIP = new Set(["SPEC.md", "UPSTREAM.md", "LICENSE", "NOTICES", "scripts/check-no-cursor-terms"]);
+
+// Upstream's list, TERMS in scripts/generate-pstack-harness-trees.mjs of
+// cursor/plugins, minus the names this port keeps, plus the rest of what it
+// replaces. A space stands for any whitespace, so a wrapped line still matches.
+const TERMS = [
+  { key: "Task tool", re: /`Task`|\bTask (?:tool|subagent|call)/ },
+  { key: "AskQuestion", re: /AskQuestion/ },
+  { key: "todolist", re: /\btodolist/i },
+  { key: "generalPurpose", re: /generalPurpose/ },
+  { key: "unprefixed subagent_type", re: /subagent_type["'`]?\s*[:=]?\s*["'`]*(?:poteto-agent|comment-sicko)/ },
+  { key: "readonly", re: /readonly: (?:true|false)|readonly\/Ask|readonly strips/ },
+  { key: "environment", re: /environment: ["'](?:cloud|local)["']/ },
+  { key: "cloud_base_branch", re: /cloud_base_branch/ },
+  { key: "run_in_background", re: /run_in_background/ },
+  { key: "resume parameter", re: /`resume`/ },
+  { key: "file_attachments", re: /file_attachments/ },
+  { key: "Claude model slug", re: /\bclaude-(?:[a-z]+-)?\d|\bclaude-(?:fable|opus|sonnet|haiku)\b/ },
+  { key: "Grok Bot", re: /\bGrok Bot\b/ },
+  { key: "Grok", re: /\bgrok\b(?! Bot\b)/i },
+  { key: "GPT", re: /\bgpt\b/i },
+  { key: "Gemini", re: /\bgemini\b/i },
+  { key: "inherit-parent", re: /inherit-parent/ },
+  { key: "pstack-models.mdc", re: /pstack-models\.mdc/ },
+  { key: ".cursor path", re: /(?<![\w.)\]])\.cursor(?:-plugin\b|(?=[/`"'\s.,;)]|$)(?!\s*\{))/ },
+  { key: "always-applied rule", re: /always-applied rule/i },
+  { key: "agent-transcripts", re: /agent-transcripts/ },
+  { key: "cursor.com or cursor.sh", re: /\bcursor\.(?:com|sh)\b/i },
+  { key: "cursor/plugins", re: /\bcursor\/plugins\b/ },
+  { key: "cursor- name", re: /\bcursor-(?:agent|automation|cloud|only|plugin|skill)s?\b/i },
+  { key: "cursor-team-kit", re: /cursor-team-kit/i },
+  { key: "CURSOR_AUTOMATION_ID", re: /cursor_automation/i },
+  { key: "Bugbot", re: /bugbot/i },
+  { key: "cloud agent", re: /\bcloud (?:sub)?agent/i },
+  { key: "built-in PR tool", re: /built-in PR tool/i },
+  { key: "Origin CLI", re: /`origin pr`|(?<!\b(?:push|pull|fetch) )\borigin pr (?:checks|close|create|diff|edit|list|merge|ready|thread|view)\b|command -v origin\b|\bOrigin\b(?!:| (?:header|remote|check))|\b[Rr]esolve the forge\b/ },
+  { key: "Custom Mode", re: /\bcustom modes?\b/i },
+  { key: "/visualize", re: /(?<![\w.-])\/visualize\b/ },
+  { key: "update_state", re: /\bupdate_state\b/ },
+  { key: "SendToUser", re: /SendToUser/ },
+  { key: "adapter line", re: /Claude Code adapter/i },
+  { key: "adapter path", re: /harness\/claude-code\.md/ },
+  { key: "Cursor", re: /\bCursor\b/ },
+  // Upstream's prose also writes the product in lower case. Without an article
+  // or another noun in front, "cursor" in a sentence is a name.
+  {
+    key: "cursor (product)",
+    only: /\.mdx?$/,
+    re: /(?<=^|[\n*]|[\w.,:;'*`] )(?<!\b(?:an?|the|this|that|its?|your|their|each|every|next|last|new|no|one|after|before|text|mouse|page|pagination|parser|input|database|db|api|and|or|let|const|var|return|await) )cursor(?='s\b| [a-z]|[,;.)]?(?:\s|$))(?! (?:position|pagination|style|pointer|blink|moves?|and|or|is (?:at|on|null|exhausted))\b)/,
+  },
+].map((term) => ({ ...term, re: new RegExp(term.re.source.replaceAll(" ", "\\s+"), term.re.flags + "g") }));
+
+// Allowed for good. A hit is exempt only inside an occurrence of `text`, and
+// an entry that exempts nothing is an error.
+const WATCH_PR = "skills/poteto-mode/scripts/watch-pr";
+const EXCEPTIONS = [
+  { path: "README.md", term: "Cursor", text: "at Meta, Netflix, and Cursor.", reason: "Lauren Tan's employer, in her own introduction" },
+  { path: "README.md", term: "Cursor", text: "i use every day to ship high quality code at Cursor.", reason: "Lauren Tan's employer, in her own introduction" },
+  { path: "README.md", term: "cursor (product)", text: "this turns cursor into a real engineering team.", reason: "quoted from Lauren Tan's introduction" },
+  { path: "README.md", term: "cursor (product)", text: "**cursor gives you the best of all worlds.**", reason: "quoted from Lauren Tan's introduction" },
+  { path: "README.md", term: "cursor/plugins", text: "https://github.com/cursor/plugins", reason: "link to the upstream repository" },
+  { path: WATCH_PR + "/github.ts", term: "Bugbot", text: '"bugbot"', reason: "recognises that bot's review comments on GitHub" },
+  { path: WATCH_PR + "/github.ts", term: "CURSOR_AUTOMATION_ID", text: '"cursor_automation_id"', reason: "marker in that bot's comments" },
+  { path: WATCH_PR + "/github.ts", term: "CURSOR_AUTOMATION_ID", text: "/CURSOR_AUTOMATION_ID:", reason: "run id in that bot's comments" },
+  { path: WATCH_PR + "/policy.ts", term: "Bugbot", text: '"bugbot"', reason: "recognises that bot's check run" },
+  { path: WATCH_PR + "/github.test.ts", term: "Bugbot", text: '"bugbot"', reason: "fixture for the recogniser" },
+  { path: WATCH_PR + "/github.test.ts", term: "CURSOR_AUTOMATION_ID", text: '"CURSOR_AUTOMATION_ID: run-2 severity high"', reason: "fixture for the recogniser" },
+];
+
+// Not ported yet: whole folders, or one term anywhere. Delete each line when
+// its work is done.
+const PENDING = [
+  { prefix: "automations/benny/", reason: "Phase 4" },
+  { prefix: "skills/make-bot-ui/", reason: "Phase 4" },
+  { term: "Grok Bot", reason: "Phase 4, lines that describe make-bot-ui" },
+];
+
+const args = process.argv.slice(2);
+const unknown = args.find((arg) => arg !== "--strict");
+if (unknown !== undefined) {
+  console.error("unknown argument: " + unknown + "\nusage: check-no-cursor-terms [--strict]");
+  process.exit(2);
+}
+const strict = args.includes("--strict");
+
+const listed = execFileSync("git", ["-C", ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+  encoding: "utf8",
+  maxBuffer: 1 << 28,
+});
+const paths = [...new Set(listed.split("\0"))].filter((path) => path && !SKIP.has(path)).sort();
+
+const used = new Set();
+const hits = [];
+const pendingHits = new Map(PENDING.map((entry) => [entry, 0]));
+let scanned = 0;
+
+function exempt(path, term, text, start, end) {
+  let found = false;
+  for (const entry of EXCEPTIONS) {
+    if (entry.path !== path || entry.term !== term) continue;
+    for (let at = text.indexOf(entry.text); at !== -1; at = text.indexOf(entry.text, at + 1)) {
+      if (at <= start && end <= at + entry.text.length) {
+        used.add(entry);
+        found = true;
+      }
+    }
+  }
+  return found;
+}
+
+function report(path, line, term, match) {
+  const pending = PENDING.find((entry) => (entry.prefix ? path.startsWith(entry.prefix) : entry.term === term));
+  if (pending) pendingHits.set(pending, pendingHits.get(pending) + 1);
+  if (!pending || strict) hits.push(path + ":" + line + ": " + term + ": " + match.replace(/\s+/g, " ").trim());
+}
+
+for (const path of paths) {
+  const stat = lstatSync(join(ROOT, path), { throwIfNoEntry: false });
+  if (!stat?.isFile()) continue;
+  const bytes = readFileSync(join(ROOT, path));
+  if (bytes.includes(0)) continue;
+  scanned += 1;
+  const text = bytes.toString("utf8");
+  for (const { key, re, only } of TERMS) {
+    if (only && !only.test(path)) continue;
+    for (const match of path.matchAll(re)) report(path, "name", key, match[0]);
+    for (const match of text.matchAll(re)) {
+      const end = match.index + match[0].length;
+      if (exempt(path, key, text, match.index, end)) continue;
+      report(path, text.slice(0, match.index).split("\n").length, key, match[0]);
+    }
+  }
+}
+
+for (const [{ prefix, term, reason }, count] of pendingHits) {
+  console.log("PENDING " + (prefix ? prefix + "**" : term) + " (" + reason + "): " + count + " hits, " + (strict ? "counted below" : "not counted"));
+}
+const stale = EXCEPTIONS.filter((entry) => !used.has(entry));
+for (const { path, term, text } of stale) {
+  console.log("STALE EXCEPTION " + path + ": " + term + ": nothing matches " + JSON.stringify(text));
+}
+for (const hit of hits) console.log(hit);
+console.log(scanned + " files scanned, " + hits.length + " hits, " + stale.length + " stale exceptions");
+process.exit(hits.length + stale.length > 0 ? 1 : 0);

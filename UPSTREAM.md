@@ -63,9 +63,10 @@ git diff --no-index /tmp/pstack-upstream/cursor-team-kit/skills/control-cli skil
    git -C /tmp/pstack-upstream diff --stat 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- harness/pstack/claude-code pstack cursor-team-kit/skills/deslop cursor-team-kit/skills/control-ui cursor-team-kit/skills/control-cli cursor-team-kit/LICENSE
    ```
 
-2. On a new branch with a clean working tree, apply the changes as three-way merges. The first command covers the generated tree, the second the parts taken from `pstack/`:
+2. On a new branch with a clean working tree, fetch the recorded upstream commit into this repo, then apply the changes as three-way merges. The first `git apply` covers the generated tree, the second the parts taken from `pstack/`:
 
    ```sh
+   git fetch /tmp/pstack-upstream 67f6abcbeaa4b549c30f7fd7074424b3f747dcab
    git -C /tmp/pstack-upstream diff --binary --full-index --relative=harness/pstack/claude-code 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- harness/pstack/claude-code/agents harness/pstack/claude-code/skills harness/pstack/claude-code/docs ':!harness/pstack/claude-code/docs/guide/07-overnight.md' | git apply --3way --allow-empty
    git -C /tmp/pstack-upstream diff --binary --full-index --relative=pstack 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- pstack/automations pstack/assets pstack/README.md pstack/docs/guide/07-overnight.md | git apply --3way --allow-empty
    ```
@@ -76,7 +77,7 @@ git diff --no-index /tmp/pstack-upstream/cursor-team-kit/skills/control-cli skil
    git -C /tmp/pstack-upstream diff --binary --full-index --relative=cursor-team-kit 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- cursor-team-kit/skills/deslop cursor-team-kit/skills/control-ui cursor-team-kit/skills/control-cli | git apply --3way --allow-empty
    ```
 
-   The merge works because this repo's history holds the unmodified upstream files. Where both sides changed the same lines, git leaves conflict markers; `git status` lists those files.
+   A three-way merge needs the unmodified upstream files from the recorded commit. This repo's history doesn't keep them all, because a pull commits the merged versions of files the port changed. The fetch copies them into this repo's object store without changing any branch. Where both sides changed the same lines, git leaves conflict markers and exits with status 1; run the remaining commands anyway. `git status` lists those files.
 
 3. Resolve conflicts, keep the Claude Code names, and copy any change to `pstack/LICENSE` or `cursor-team-kit/LICENSE` into `LICENSE` or `NOTICES`.
 4. Run `claude plugin validate .`.

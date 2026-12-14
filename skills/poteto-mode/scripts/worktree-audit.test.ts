@@ -47,6 +47,8 @@ afterEach(() => {
 function environment(path = bin + ":" + process.env["PATH"]): Record<string, string> {
   return {
     PATH: path,
+    // bun test reads dates as UTC unless TZ is set, so the script has to as well.
+    TZ: process.env["TZ"] || "UTC",
     HOME: root,
     CLAUDE_CONFIG_DIR: join(root, "claude"),
     GIT_CONFIG_GLOBAL: "/dev/null",

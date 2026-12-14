@@ -83,6 +83,6 @@ That session runs on the agent's own model, Opus. To have it on in every new ses
 /plugin configure pstack-cc@pstack-cc
 ```
 
-Turn on **Keep poteto-mode on** in the dialog, then start a new session. Each new session is then told to read the skill before its first task. Run the same command to turn it off.
+Turn on **Keep poteto-mode on** in the dialog, then start a new session. Each new session is then told to read the skill before its first task, so every session spends tokens on it, small ones included. Run the same command to turn it off.
 
 Next: [Route work through `/pstack-cc:poteto-mode`](./02-poteto-mode.md).

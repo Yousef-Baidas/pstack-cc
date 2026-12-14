@@ -41,14 +41,16 @@ To stop a run on purpose, tell the agent to pause, or that you're about to go of
 
 ## Before you leave
 
-A `/loop` fires only while its session runs. An ordinary session ends with its terminal, so you'd have to leave the terminal open. A background session doesn't need one:
+A `/loop` fires only while its session runs. An ordinary session ends with its terminal, so you'd have to leave the terminal open. A background session doesn't need one.
+
+This port's full background `/loop` run hasn't been tested live yet, so watch a short one before you trust it with a night. Use Claude Code 2.1.281 or later, the first version where `claude --bg` checks that you trust the folder. Before 2.1.330, a loop lasts 7 days instead of 30.
 
 1. **Trust the folder.** Open `claude` in the repository once and accept the trust dialog. Claude Code won't start a background session in a folder you haven't trusted.
 2. **Pick a permission mode.** Nobody is there to answer a prompt, so one prompt can hold the run until morning. Start in a mode that fits the work, such as auto mode (`claude --permission-mode auto`). Never pick one that bypasses permissions. For a queue of PRs, name the mode the PR owners get too, because each owner is a session of its own.
-3. **Send the contract, then type `/bg`.** The session moves to the background and keeps its permission mode and its loop. This session is the root of the run.
+3. **Send the contract, then type `/bg`.** The session moves to the background and keeps its permission mode and its loop. If a monitor is already running, `/bg` asks first and then stops it, so tell the session to start it again. This session is the root of the run.
 4. **Leave the computer on and awake.** You can close the terminal.
 
-The root sets itself a done check, one command that passes only when your finish condition is true. When the root tries to finish, a hook runs that command and sends the root back to work with the output if it fails. The hook needs [Bun](https://bun.sh). Between turns the root can wait, and these wake it:
+The root sets itself a done check, one command that passes only when your finish condition is true. When the root tries to finish, a hook runs that command and sends the root back to work with the output if it fails. The command has 540 seconds, and running out counts as a failure. The hook isn't a guarantee: after eight blocks in a row with no tool call between them, Claude Code ends the turn anyway. The hook needs [Bun](https://bun.sh) 1.3.3 or later. Between turns the root can wait, and these wake it:
 
 - The `/loop` heartbeat. An hourly one can come up to 30 minutes late.
 - A watcher on an event, such as CI finishing.

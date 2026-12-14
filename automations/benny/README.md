@@ -50,14 +50,21 @@ when a scheduler starts `--once` while that role is still running, `start` skips
 
 triage only reads. **reproduce is off by default, because it runs code on the machine it is on, as the user who started it.** it edits the repository and then runs your app and tests with those edits, and it can check out and run a pull request. the report that sets this off can come from anyone who can post in the channel. whatever that account can read, change or reach, that code could too. the sandbox below limits this, but only its author has tested its latest rules.
 
-to turn it on, move both roles to a place made for benny. triage can't stay behind, because the two share `.claude/benny/`. if benny isn't set up yet, set it up in that place from the start and skip steps 2 and 4.
+to turn it on, you need a container, a virtual machine or a separate user account that holds only this repository, what [benny needs](#what-you-need), pstack-cc, and credentials made for benny. both roles run there, because they share `.claude/benny/`. turning it on means setting `reproduce_runs_in` in `.claude/benny/start` to `container`, `vm` or `separate-user`. with anything else, `start reproduce` refuses, with or without `--once`.
 
-1. make a container, a virtual machine or a separate user account that holds only this repository, what [benny needs](#what-you-need), pstack-cc, and credentials made for benny.
-2. in the old place, stop both roles with `claude stop <id>` and remove their scheduler entries.
-3. in the new place, get a checkout with your `.claude/benny/` in it, and set `reproduce_runs_in` in its `start` to `container`, `vm` or `separate-user`. with anything else, `start reproduce` refuses, with or without `--once`.
-4. copy the folders `triage`, `reproduce`, `fix` and `follow-up`, those that exist, from the old `state.directory` to the new one, with `cp -a` or another way that keeps file times. the new user must own them. leave the `.lock.` files behind. this is what keeps handled reports from being handled again. if you can't copy them, tell setup: it then sets `slack.start_after_ts` to the newest message, and benny leaves every older report alone, finished or not.
-5. run setup in the new place. it replaces the old place's paths in `.claude/benny/` with the new ones, and does the steps it skipped while the role was off.
-6. commit and push `.claude/benny/` through your normal review, then test and start both roles there. don't start either role in the old place again: its next pull brings paths that are wrong there.
+- **first install:** run setup in that place. it sets up triage and makes `start`. then fill in the line and run setup again for the rest.
+- **benny already lives in such a place:** fill in the line and run setup again.
+- **benny lives somewhere else:** move both roles.
+  1. in the old place, stop both with `claude stop <id>` and remove their scheduler entries.
+  2. in the new place, get a checkout with your `.claude/benny/` in it and fill in the line. don't run `start` there until setup has replaced the old paths.
+  3. copy what was already handled, or benny handles it again. in bash, as a user who can read the old folder and write the new one, with the old `state.directory` for `OLD` and the new one for `NEW`:
+
+     ```bash
+     mkdir -p NEW && for s in triage reproduce fix follow-up; do if [ -d OLD/$s ]; then cp -a OLD/$s NEW/; fi; done
+     ```
+
+     the new user must own the copies. if you can't copy them, tell setup: benny then leaves every older report alone, finished or not.
+  4. run setup there, commit and push `.claude/benny/` through your normal review, then test and start both roles. don't start either in the old place again: the paths are now wrong there.
 
 the setting is your word. benny can't tell for certain where it runs, so nothing checks it, and setup never fills it in for you. `start` is committed, so other checkouts get the value too: run it only in the place you made for benny.
 

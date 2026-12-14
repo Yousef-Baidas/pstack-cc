@@ -79,16 +79,16 @@ While it is empty, set up triage only:
 - Skip what sections 3 and 4 ask for the reproduce role alone, all of section 6, "Contain the reproduce role" in section 7, and every check, test wake and start of that role.
 - Where a step names both settings files or both roles, do it for triage.
 
-Once the user has filled it in, run setup again, in the place where the role will run, and do the skipped steps. If Benny was set up in another place before, do the next part first.
+Once the user has filled it in, run setup again in that place and do the skipped steps. Do the next part first only when the paths in `.claude/benny/` are another place's.
 
 ### Move Benny to another place
 
-`.claude/benny/` is committed with absolute paths, so it fits one place, and both roles run there. When the paths in it are not this place's:
+Both roles move, because they share `.claude/benny/` and its absolute paths. Do not run `start` here before step 3 is done.
 
 1. Have the user confirm that both roles are stopped in the old place with `claude stop <id>` and that their scheduler entries are gone. Do not go on before that.
 2. Choose this place's `state.directory` and `control.artifact_directory`, and find `pstack.root` as section 1 says. A separate account on the same computer needs an artifact directory of its own: `start` refuses one that belongs to another user.
-3. The old values hold no `{{...}}` any more. Replace the old checkout path, `pstack.root`, `state.directory` and artifact directory everywhere in `start`, both settings files, `configuration.yaml` and `tracker.md`, and check `.mcp.json` for paths of the old place. A settings file that does not exist yet comes from its template. Then search all of these for each old path: nothing may be left.
-4. If the connected Slack server posts as another account here, update `slack.triage_identity_user_id`. Verdicts from the old account then no longer count as triage markers.
+3. The old values hold no `{{...}}` any more. Replace the old checkout path, `pstack.root`, `state.directory`, artifact directory and, when `git remote get-url origin` prints another one here, remote URL everywhere in `start`, both settings files, `configuration.yaml` and `tracker.md`, and check `.mcp.json` for paths of the old place. A settings file that does not exist yet comes from its template. Then search all of these for each old path: nothing may be left.
+4. If the connected Slack server posts as another account here, update `slack.triage_identity_user_id`. Tell the user that reports the old account triaged are then never reproduced: its verdicts no longer count, and with the copied state triage does not repeat them.
 5. Ask whether the user copied the old state, as "before you turn on reproduce" in `../../README.md` says. If so, check that the new `state.directory` has the old `triage` folder and that this user can write in it, and leave `slack.start_after_ts` as it is. If not, set `slack.start_after_ts` to the timestamp of the newest message in the channel, and tell the user that Benny will leave every older report alone, also unfinished ones.
 6. Have the user commit and push the result before section 8. Tell them not to start either role in the old place again.
 
@@ -253,7 +253,7 @@ Use a test channel or a harmless test report.
 
 Before testing, confirm that `.claude/automations/benny/`, `.claude/agents/benny-reader.md`, `.claude/agents/benny-coder.md`, `.mcp.json` and `.claude/benny/` are committed on the default branch and pushed, because the reproduce worktree starts from there. Check with `git ls-files`: a global ignore file can keep `.mcp.json` out of a commit without a word. If any check fails, stop. Tell the user that the automation cannot be enabled yet.
 
-Run `.claude/benny/start triage --once`. When `reproduce_runs_in` is filled in, run it in the place the setting names, and `.claude/benny/start reproduce --once` after it in the same place. Verify, leaving out 3 and 4 while reproduce is off:
+Run `.claude/benny/start triage --once`. When `reproduce_runs_in` is filled in, then run `.claude/benny/start reproduce --once`. Run both in the container, virtual machine or account that the setting stands for. Verify, leaving out 3 and 4 while reproduce is off:
 
 1. Triage stores the root timestamp and posts exactly one verdict as a reply.
 2. The verdict contains one configured marker.

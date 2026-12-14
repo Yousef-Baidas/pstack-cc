@@ -9,6 +9,7 @@ set -euo pipefail
 
 repo="{{REPO}}"
 state="{{STATE_DIRECTORY}}"
+artifacts="{{ARTIFACT_DIRECTORY}}"
 wake=5m
 triage_model=(--model opus --effort medium)
 reproduce_model=(--model opus --effort medium)
@@ -28,18 +29,56 @@ cd "$repo"
 mkdir -p "$state"
 name=benny-$role
 
-# One session per role: a second one would share its worktree. Both forms show
-# up here. A scheduler's wake just skips; anyone else is told it failed.
-running=$(claude agents --json --all | NAME=$name REPO=$(pwd -P) bun --no-env-file --config=/dev/null -e '
+# One session per role: a second one would share its worktree. A scheduler's
+# wake just skips; anyone else is told it failed.
+already() {
+  echo "$name is already running: $1" >&2
+  [[ $mode == --once ]] && exit 0
+  exit 1
+}
+
+# Two starts at the same instant don't see each other's session yet, so first
+# take a numbered lock. ln is atomic. A lock holds while the process that wrote
+# it lives, which exec below turns into the session itself. A dead one is
+# passed by taking the next number, never removed by a process that lost.
+alive() { [[ -n $1 && $(LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null) == "$2" ]]; }
+newest() { find "$state" -maxdepth 1 -name "$role.lock.*" | sed 's/.*\.//' | sort -n | tail -1; }
+mine=$state/$role.starting.$$
+printf '%s %s\n' "$$" "$(LC_ALL=C TZ=UTC0 ps -o lstart= -p $$)" >"$mine"
+last=$(newest)
+pid=''
+started=''
+[[ -z $last ]] || read -r pid started <"$state/$role.lock.$last" || true
+took=$((${last:-0} + 1))
+if alive "$pid" "$started" || ! ln "$mine" "$state/$role.lock.$took" 2>/dev/null || [[ $(newest) != "$took" ]]; then
+  rm -f "$mine"
+  already "another start has the lock"
+fi
+rm -f "$mine"
+for ((old = took - 1; old > 0; old--)); do
+  [[ -e $state/$role.lock.$old ]] || break
+  rm -f "$state/$role.lock.$old"
+done
+
+# Sessions that are already up, in either form.
+running=$(claude agents --json --all | NAME=$name REPO=$(pwd -P) bun --cwd=/ --no-env-file --config=/dev/null -e '
   const { NAME, REPO } = process.env;
   const sessions = JSON.parse(await Bun.stdin.text());
   const mine = sessions.filter((s) => s.pid && s.name === NAME && (s.cwd + "/").startsWith(REPO + "/"));
   console.log(mine.map((s) => s.id ?? s.sessionId).join(" "));
 ')
-if [[ -n $running ]]; then
-  echo "$name is already running: $running" >&2
-  [[ $mode == --once ]] && exit 0
-  exit 1
+[[ -z $running ]] || already "$running"
+
+# The sandbox can only open a folder that exists. In a shared place such as
+# /tmp, someone else may have made it first.
+if [[ $role == reproduce ]]; then
+  mkdir -p "$(dirname "$artifacts")"
+  mkdir -m 700 "$artifacts" 2>/dev/null || true
+  if [[ -L $artifacts || ! -d $artifacts || ! -O $artifacts ]]; then
+    echo "$artifacts is not a folder of yours; choose another control.artifact_directory" >&2
+    exit 1
+  fi
+  chmod 700 "$artifacts"
 fi
 
 flags+=(

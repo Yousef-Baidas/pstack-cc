@@ -33,6 +33,7 @@ Most ported files differ from upstream only in names and models. These were rewr
 | --- | --- |
 | `skills/poteto-mode/playbooks/autonomous-run.md`, `autopilot-full.md`, `autopilot-stack.md`, `shipping.md` | Background sessions for the root, owners and verifiers, started and tracked with `scripts/pstack-run`; a done check; `/loop` prompts that name a file by path |
 | `skills/poteto-mode/playbooks/pause-safely.md`, `session-pickup.md` | Steps to pause and pick up those sessions |
+| `skills/figure-it-out/SKILL.md` | Phase C sends unattended runs to the Autonomous run playbook for their setup and finish |
 | `skills/poteto-mode/SKILL.md`, `worker.md` | When to use a background session, where `pstack-run` is, and the model table |
 | `skills/poteto-mode/scripts/worktree-audit.sh` | Reads Claude Code transcripts and marks what it can't read as unknown; `worktree-audit.test.ts` is new |
 | `skills/make-bot-ui/SKILL.md` | A local server that starts one `claude -p` run for each click, in place of the webhook; `template/` is new |

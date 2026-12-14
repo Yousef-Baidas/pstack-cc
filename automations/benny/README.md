@@ -19,7 +19,7 @@ an idle wake still costs a model call every five minutes. raise `wake` in `.clau
 
 ## what you need
 
-- claude code 2.1.341 or later, `git` with a `user.name` and `user.email` in its config, `gh` signed in, [bun](https://bun.sh), and a `ps` that knows `-o lstart` (procps on linux; busybox's doesn't)
+- claude code 2.1.341 or later, `git` 2.31 or later with a `user.name` and `user.email` in its config, `gh` signed in, [bun](https://bun.sh) 1.3.3 or later, and a `ps` that knows `-o lstart` (procps on linux; busybox's doesn't)
 - a slack mcp server that can read channel history, read a thread and reply in a thread
 - an issue tracker claude code can reach, through its own mcp server or a command-line tool such as `gh`
 - for the second role, a control skill that can drive your app. [`control-adapter.md`](./skills/reproduce-and-fix-issues/references/control-adapter.md) says what it must do
@@ -27,7 +27,7 @@ an idle wake still costs a model call every five minutes. raise `wake` in `.clau
 ## set it up
 
 1. open `claude` in the target repository, accept the trust dialog, and point it at [`FOR_AGENTS.md`](./FOR_AGENTS.md).
-2. let setup merge this whole directory into the target at `.claude/automations/benny/`. it must preserve destination-only files and review conflicts instead of overwriting local edits.
+2. let setup merge this directory, without its tests, into the target at `.claude/automations/benny/`. it must preserve destination-only files and review conflicts instead of overwriting local edits.
 3. connect the slack server when setup asks. setup reads the tool names from the server.
 4. fill in your own configuration with setup. it lives outside the copied pack, in `.claude/benny/`.
 5. approve posting to your channel when setup asks. until then benny posts nothing.

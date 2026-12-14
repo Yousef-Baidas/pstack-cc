@@ -82,8 +82,8 @@ const EXCEPTIONS = [
   { path: WATCH_PR + "/github.test.ts", term: "CURSOR_AUTOMATION_ID", text: '"CURSOR_AUTOMATION_ID: run-2 severity high"', reason: "fixture for the recogniser" },
 ];
 
-// Not ported yet. These still hold Cursor terms; delete each line when its
-// files are done.
+// Folders not ported yet, as { prefix, reason }. Empty now; a later upstream
+// merge can list one here until its files are done.
 const PENDING = [];
 
 const args = process.argv.slice(2);

@@ -20,7 +20,7 @@ Names such as `control-ui` are skills; type one as `/pstack-cc:control-ui`. [UPS
 | git | see the list below | Required | none pinned | [GPL-2.0-only](https://github.com/git/git/blob/master/COPYING) |
 | git | `worktree-audit.sh` | Required; the script stops when git is older | 2.36 or newer | as above |
 | git | `scripts/pstack-run`, `poteto-agent` | Required | 2.31 or newer, for `git rev-parse --path-format` | as above |
-| git | `automations/benny/`, for its reproduce role | Required, with `user.name` and `user.email` set | none pinned | as above |
+| git | `automations/benny/`, for its reproduce role | Required, with `user.name` and `user.email` set | 2.31 or newer, for configuration from environment variables | as above |
 | GitHub CLI (`gh`) | see the list below | Required | none pinned | [MIT](https://github.com/cli/cli/blob/trunk/LICENSE) |
 | GitHub CLI (`gh`) | `worktree-audit.sh` | Required, logged in, when the repo has a remote; see below the list | none pinned | as above |
 | jq | `worktree-audit.sh` | Required; see below the list | none pinned | [MIT](https://github.com/jqlang/jq/blob/master/COPYING), with some bundled code under other permissive terms |

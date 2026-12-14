@@ -31,7 +31,7 @@ Many of these never name the command; they say "commit", "diff against main" or 
   - Scripts: `watch-pr`, `worktree-audit.sh`.
   - Playbooks: Authoring a skill, Autonomous run, Autopilot-full, Autopilot-stack, Babysit, Bug fix, Feature, Hillclimb, Opening a PR, Perf issue, Refactoring, Shipping, Visual parity.
   - Skills: `automate-me`, `blast-radius`, `correct`, `interrogate`, `maintain-verification-skill`, `recall`, `why`.
-  - Automations: benny, to check for existing fixes, and to push its own branches and open draft PRs through `automations/benny/scripts/remote`.
+  - Automations: benny, to check for existing fixes and open draft PRs. Its reproduce role can't run `gh` itself. It goes through `automations/benny/scripts/repo`, which runs outside the sandbox and uses your signed-in `gh`. The script refuses to fetch an unmerged PR from a fork; a person has to run that one. [Benny's README](./automations/benny/README.md#limits) has the rest.
 - **git only**
   - Scripts: `scripts/check-no-cursor-terms`, which lists the repo's files with `git ls-files`, and `scripts/pstack-run`, which checks branches, commits and worktrees.
   - Agents: `poteto-agent`, to check out the branch or commit its brief names.
@@ -134,6 +134,6 @@ All optional. `benchmark-checklist` names the profilers as examples.
 | Service or tool | Needed by | Required? | Terms |
 | --- | --- | --- | --- |
 | Slack | `automations/benny/` | Required | Proprietary service with a [free plan](https://slack.com/help/articles/115002422943-Usage-limits-for-free-workspaces) that shows only the last 90 days of messages and limits the number of apps |
-| A Slack MCP server | `automations/benny/` | Required; the operator picks one that can read a channel's history, read a thread and reply in a thread | Depends on the server. Setup gives the command for [Slack's hosted one](https://docs.slack.dev/ai/slack-mcp-server/), which a workspace admin has to approve |
+| A Slack MCP server | `automations/benny/` | Required; the operator picks one that can read a channel's history, read a thread and reply in a thread | Depends on the server. Setup gives the command for [Slack's hosted one](https://docs.slack.dev/ai/slack-mcp-server/), which a workspace admin has to approve. Start a local server that runs on Bun with `--cwd=/` and the other flags [setup](./automations/benny/skills/setup-benny/SKILL.md) gives, so it reads no configuration from the folder it starts in |
 | `xcrun simctl`, from Apple's Xcode | Worktree cleanup playbook | Optional: only to clear iOS simulators on a Mac | Proprietary, under [Apple's Xcode agreement](https://www.apple.com/legal/sla/docs/xcode.pdf) |
-| An issue tracker | `automations/benny/` | Required; the operator picks it. Claude Code reaches it through an MCP server or a command-line tool such as `gh` | Depends on the tracker |
+| An issue tracker | `automations/benny/` | Required; the operator picks it. Claude Code reaches it through an MCP server or a command-line tool such as `gh`. The reproduce role reads this repository's GitHub issues through `scripts/repo` instead. A local MCP server on Bun needs the same flags as the Slack one | Depends on the tracker |

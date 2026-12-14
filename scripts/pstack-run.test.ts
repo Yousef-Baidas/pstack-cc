@@ -249,7 +249,7 @@ describe("start", () => {
     flag("untrusted-dir");
     const result = await start("a", "--dir", join(root, "store"));
     expect(result.code).toBe(1);
-    expect(result.err).toContain("Leave out --dir to use .audit");
+    expect(result.err).toContain("Leave out --dir to use .audit in the repository's main checkout");
   });
 
   it("says so and records the short id when the full id can't be found", async () => {

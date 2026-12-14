@@ -40,8 +40,10 @@ pstack-run done-check clear --reason <text>
 pstack-run done-check show
 
 <folder> holds one record file per branch, <branch with / as ->.tsv, and defaults to .audit
-in the repository's main checkout, kept out of git with a .gitignore of *. Use --dir only for
-a folder the operator has already trusted, or Claude Code refuses to start the session.
+in the repository's main checkout, whichever worktree you run from, or in the current folder
+outside a repository. start keeps .audit out of git with a .gitignore of *, unless git tracks
+files in it. Use --dir only for a folder the operator has already trusted, or Claude Code
+refuses to start the session.
 A branch name picks the newest session on that branch.`;
 
 const ROOT = dirname(import.meta.dir);
@@ -487,7 +489,7 @@ async function start(args: string[], claudeFlags: string[]): Promise<number> {
       const said = (launched.err + launched.out).trim();
       throw new Error(
         "claude did not start the session" + (launched.code === 0 ? ", or it did not print an id. Look for " + name + " in claude agents" : "") + ":\n" + said +
-          (said.includes("Added folder not trusted") ? "\nLeave out --dir to use .audit in this checkout. --dir is only for a folder the operator has already trusted." : "")
+          (said.includes("Added folder not trusted") ? "\nLeave out --dir to use .audit in the repository's main checkout. --dir is only for a folder the operator has already trusted." : "")
       );
     }
 

@@ -43,7 +43,7 @@ To stop a run on purpose, tell the agent to pause, or that you're about to go of
 
 A `/loop` fires only while its session runs. An ordinary session ends with its terminal, so you'd have to leave the terminal open. A background session doesn't need one.
 
-This port's full background `/loop` run hasn't been tested live yet, so watch a short one before you trust it with a night. Use Claude Code 2.1.281 or later, the first version where `claude --bg` checks that you trust the folder. A queue of PRs needs 2.1.332 or later, the first version that runs every hook `pstack-run` sets. Before 2.1.330, a loop lasts 7 days instead of 30.
+This port's background `/loop` run was tested live from start to finish, but only for ten minutes, started with `claude --bg` instead of `/bg`, and without a reboot, so watch a short one before you trust it with a night. Use Claude Code 2.1.281 or later, the first version where `claude --bg` checks that you trust the folder. A queue of PRs needs 2.1.332 or later, the first version that runs every hook `pstack-run` sets. Before 2.1.330, a loop lasts 7 days instead of 30.
 
 1. **Trust the folder.** Open `claude` in the repository once and accept the trust dialog. Claude Code won't start a background session in a folder you haven't trusted.
 2. **Pick a permission mode.** Nobody is there to answer a prompt, so one prompt can hold the run until morning. Start in a mode that fits the work, such as auto mode (`claude --permission-mode auto`). Never pick one that bypasses permissions. For a queue of PRs, name the mode the PR owners get too, because each owner is a session of its own.

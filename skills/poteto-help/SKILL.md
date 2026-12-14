@@ -143,7 +143,7 @@ Principles are one-rule skills that `/pstack-cc:poteto-mode` reads and cites in 
 
 ## Leave a run going
 
-[Guide page 7](../../docs/guide/07-overnight.md) has the contract to send and everything to set up first. Read it, then answer the part they asked about. Say that a full background `/loop` run hasn't been tested live in pstack-cc yet, and that it needs Claude Code 2.1.281 or later:
+[Guide page 7](../../docs/guide/07-overnight.md) has the contract to send and everything to set up first. Read it, then answer the part they asked about. Say that a background `/loop` run has been tested live in pstack-cc for ten minutes, not a whole night, and that it needs Claude Code 2.1.281 or later:
 
 - **Keep working after the terminal closes.** Trust the folder, start in a permission mode that fits the work, such as `claude --permission-mode auto` and never a bypass, send the task with `/pstack-cc:poteto-mode`, then type `/bg`. The computer stays on and awake.
 - **See how it's going.** `claude agents` lists every background session, and `claude attach <id>` opens one. For a run with PR owners, `scripts/pstack-run status` in the plugin's folder, run from the user's repository, shows each owner and verifier. Give the user its absolute path, two folders up from this file's folder. The logs and trails are in `.audit/` in the repository's main checkout. What `pstack-run` needs to continue a session is in `~/.local/state/pstack-cc/` (or under `$XDG_STATE_HOME`), and nothing cleans that up. The sessions it starts are refused plain edits to that folder, though a command that hides the path gets past. `pstack-run --help` has the rest.

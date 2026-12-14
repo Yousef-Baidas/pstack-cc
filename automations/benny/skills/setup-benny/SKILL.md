@@ -33,7 +33,7 @@ If this session started from the copy in the target destination, nothing is copi
 
 Copy `../../agents/benny-reader.md` and `../../agents/benny-coder.md` to `<target-repository>/.claude/agents/`, where Claude Code finds them.
 
-Find the pstack-cc plugin folder: `installPath` for `pstack-cc` in `claude plugin list --json`, or the folder the user loads it from. Put its absolute path in `pstack.root`. Verify that `<pstack.root>/skills/<name>/SKILL.md` exists for each of these:
+Find the pstack-cc plugin folder: `readFromFolder` for `pstack-cc` in `claude plugin list --json`, `installPath` when it has none, or the folder the user loads it from. Put its absolute path in `pstack.root`. Verify that `<pstack.root>/skills/<name>/SKILL.md` exists for each of these:
 
 - `why`
 - `tdd`

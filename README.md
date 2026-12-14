@@ -119,7 +119,7 @@ the skill stays in the chat after you type it once, so follow-ups need no comman
 - for one session, run `claude --agent pstack-cc:poteto-agent`. it runs on opus.
 - for every new session, turn on the plugin's `router` option. run `/plugin configure pstack-cc@pstack-cc`, turn on **Keep poteto-mode on**, and start a new session. it keeps the session's own model. every new session then spends tokens reading the poteto-mode skill, even for a small question. the option is off by default, because installing pstack-cc changes nothing on its own.
 
-for a long run, [`/pstack-cc:poteto-mode`](./skills/poteto-mode/SKILL.md) uses claude code's `/loop` command. send the task, type `/bg`, and the session keeps working after you close the terminal. pstack-cc's full background `/loop` run hasn't been tested live yet. [run work while you sleep](./docs/guide/07-overnight.md) says what to set up before you leave.
+for a long run, [`/pstack-cc:poteto-mode`](./skills/poteto-mode/SKILL.md) uses claude code's `/loop` command. send the task, type `/bg`, and the session keeps working after you close the terminal. pstack-cc's background `/loop` run has been tested live for ten minutes, not for a whole night. [run work while you sleep](./docs/guide/07-overnight.md) says what to set up before you leave.
 
 ## skills
 

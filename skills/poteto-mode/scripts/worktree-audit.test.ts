@@ -330,6 +330,81 @@ describe("a path written from the home folder", () => {
   });
 });
 
+describe("a path quoted in pieces", () => {
+  // START is each way to name the folder that holds wt/.
+  const starts = ["~", "~me", "$HOME", "${HOME}", '"$HOME"', '"${HOME}"', "/full"];
+  const spellings: [name: string, written: string][] = [
+    ["two words", 'START/"wt/two words"'],
+    ["two words", 'START/wt/"two words"'],
+    ["two words", "START/wt/'two words'"],
+    ["two words", 'START/wt/two" "words'],
+    ["two words", "START/wt/two' words'"],
+    ["a", "START'/wt/a'"],
+    ["a", 'START"/wt"/a'],
+    ["a", 'START/"wt"/"a"/src'],
+    ["a", "START//wt/a"],
+    ["a", "START/wt//a"],
+    ["a", "START/./wt/././a"],
+    ["a", 'START/".//wt"/./a'],
+    ["a", "START\\/wt\\/a"],
+    ["a", "START/\\wt/\\a"],
+  ];
+  const cases = starts.flatMap((start) =>
+    spellings.map(([name, written]): [string, string] => [name, written.split("START").join(start)]),
+  );
+  const whole: [string, string][] = [
+    ["a", '"$HOME/"wt/a'],
+    ["a", '"${HOME}/"wt/a'],
+    ["a", '"${HOME}/wt"/a'],
+    ["a", "'/full/'wt/a"],
+    ["a", '"/full/wt"/a'],
+  ];
+  const full = (written: string) => written.split("/full").join(root);
+
+  it.each([...cases, ...whole])("finds %j written as %s", (name, written) => {
+    addWorktree("wt/" + name);
+    writeChat(folderOf(repo), line(repo) + command("cd " + full(written) + " && make"), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it.each(starts)("finds %s in JSON inside a JSON string, once and twice", (start) => {
+    addWorktree("wt/two words");
+    const text = command("cd " + full(start) + '/wt/"two words" && make');
+    for (const nested of [command(text), command(command(text))]) {
+      writeChat(folderOf(repo), line(repo) + nested, 0);
+      expect(bucket()).toBe("verify-recent-chat");
+    }
+  });
+
+  it.each([
+    ["a", 'START/wt/"ab"'],
+    ["a", "START/wt//ab"],
+    ["a", 'START/"wt/a-r37"'],
+    ["a", "START/wt/b/a"],
+    ["a", "START/wt/.a"],
+    ["a", "START/wt/../a"],
+    ["an", "START/wt/a\n"],
+    ["at", "START/wt/a\t"],
+    ["anext", "START/wt/a\next"],
+    ["next", "START/wt/\next"],
+    ["two words", 'START/wt/"two  words"'],
+  ])("does not match %j in %j", (name, written) => {
+    addWorktree("wt/" + name);
+    for (const start of starts) {
+      writeChat(folderOf(repo), line(repo) + command("cd " + full(written.split("START").join(start))), 0);
+      expect(audit().rows).toMatchObject([{ bucket: "safe", lastChat: "-" }]);
+    }
+  });
+
+  it.each(["\nmake", "\tmake", "\\\nmake"])("finds a path followed by %j", (rest) => {
+    addWorktree("wt/a");
+    for (const start of starts) {
+      writeChat(folderOf(repo), line(repo) + command("cd " + full(start) + '/"wt"/a' + rest), 0);
+      expect(bucket()).toBe("verify-recent-chat");
+    }
+  });
+});
+
 describe("a git operation in progress", () => {
   // Where it can, a case leaves HEAD merged into main and the files clean, so
   // that only the operation keeps the worktree from being safe.
@@ -428,6 +503,18 @@ describe("a git operation in progress", () => {
     git(worktree, "checkout", "-q", "HEAD", "--", "file");
     git(worktree, "update-ref", "-d", "CHERRY_PICK_HEAD");
     expect(expectUnknown(worktree, "cherry-pick or revert")).toMatchObject({ dirty: "clean", merged: "YES" });
+  });
+
+  it("is unknown for a bisect, and shows the open PR of its branch", () => {
+    for (const text of ["1", "2", "3", "4"]) commit(repo, "file", text);
+    const worktree = addWorktree("plain");
+    git(worktree, "bisect", "start", "HEAD", "HEAD~3");
+    expect(expectUnknown(worktree, "bisect")).toMatchObject({ dirty: "clean", merged: "YES", pr: "-" });
+    fakeTool("gh", `echo '[{"number":7,"state":"OPEN","headRefName":"topic"}]'`);
+    expect(expectUnknown(worktree, "bisect")).toMatchObject({ pr: "#7/open" });
+    git(worktree, "bisect", "reset");
+    fakeTool("gh", "echo '[]'");
+    expect(bucket()).toBe("safe");
   });
 
   it("does not blame another worktree", () => {

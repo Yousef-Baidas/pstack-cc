@@ -5,16 +5,17 @@
 # deletes anything; deletion stays a human-gated step in the playbook.
 #
 # BUCKET is "unknown, check by hand" when an input that decides it could not be
-# read, when the worktree is locked, or when a rebase, merge, git am, cherry-pick
-# or revert is in progress there. stderr says which. Needs git 2.36 or newer, jq,
-# rg and gh.
+# read, when the worktree is locked, or when a rebase, merge, git am, cherry-pick,
+# revert or bisect is in progress there. stderr says which. Needs git 2.36 or
+# newer, jq, rg and gh.
 #
 # PR counts open PRs from any author, forks included, and closed ones only when
 # they are yours.
 #
 # LAST_CHAT counts chats started in the main worktree, in the worktree itself, or
 # in a subfolder of either. A chat started anywhere else is not seen. It may write
-# the path in full or from the home folder, as ~/, $HOME/ or ${HOME}/.
+# the path in full or from the home folder, as ~/, $HOME/ or ${HOME}/, with any
+# quoting. A path through a linked folder other than the home is not recognized.
 # This table in a chat does not count; a chat that lists worktrees another way does.
 #
 # Usage: worktree-audit.sh [-b|--base <ref>] [repo-path]
@@ -271,7 +272,8 @@ while IFS= read -r -d '' line; do
 		# These two are refs, so they are not files in every ref format.
 		elif git -C "$wt" rev-parse --verify --quiet CHERRY_PICK_HEAD >/dev/null 2>&1; then busy=cherry-pick
 		elif git -C "$wt" rev-parse --verify --quiet REVERT_HEAD >/dev/null 2>&1; then busy=revert
-		elif [ -e "$gitdir/sequencer" ]; then busy="cherry-pick or revert"; fi
+		elif [ -e "$gitdir/sequencer" ]; then busy="cherry-pick or revert"
+		elif [ -e "$gitdir/BISECT_LOG" ]; then busy=bisect; fi
 		[ -z "$busy" ] || warn "$name has a $busy in progress"
 	fi
 
@@ -285,10 +287,14 @@ while IFS= read -r -d '' line; do
 			|| remote="ahead$(git -C "$wt" rev-list --count "origin/$branch..HEAD" 2>/dev/null)"
 	else remote=no-remote; fi
 
-	# A rebase detaches HEAD and keeps the name of the branch it will move.
-	if [ "$busy" = rebase ] && [ -z "$branch" ]; then
-		branch=$(cat "$gitdir/rebase-merge/head-name" "$gitdir/rebase-apply/head-name" 2>/dev/null)
-		case "$branch" in refs/heads/*) branch=${branch#refs/heads/} ;; *) branch="" ;; esac
+	# A rebase or bisect detaches HEAD and keeps the name of the branch it left. A
+	# bisect writes it without refs/heads/, and either may have started detached.
+	if [ -n "$busy" ] && [ -z "$branch" ]; then
+		for left in rebase-merge/head-name rebase-apply/head-name BISECT_START; do
+			[ -e "$gitdir/$left" ] && { branch=$(cat "$gitdir/$left" 2>/dev/null); break; }
+		done
+		branch=${branch#refs/heads/}
+		git show-ref --verify --quiet "refs/heads/$branch" || branch=""
 	fi
 
 	# An open PR wins over a newer closed one from the same branch. gh matches the
@@ -312,18 +318,22 @@ while IFS= read -r -d '' line; do
 	last="-"; last_ts=0; dirs=(${main_dirs[@]+"${main_dirs[@]}"})
 	if [ "$chats_searchable" = yes ]; then add_chats "$wt" || known=no; fi
 	if [ ${#dirs[@]} -gt 0 ]; then
-		# The path as JSON writes it, as a regex. A shell command may hold a
-		# backslash, \\ in JSON, before any character that is special there. A
-		# worktree below the home folder may also be named from there: in full
-		# through a linked home, or as ~/, $HOME/ or "$HOME"/. The table has no such row.
-		before='(?-u:^|[^t]|(^|[^\\])(\\\\)*t)'
-		named=$(jq -rn --arg p "$wt" --arg home "$home" --arg real "$home_real" --arg before "$before" '
+		# The path as a regex. Shell and JSON, also JSON inside JSON, may put a run of
+		# quotes and backslashes before any character, and / may be // or /./. A single
+		# backslash before a letter is no part of the path: it is \n or \t in JSON.
+		# A worktree below the home folder may also start with the home as written, or
+		# with ~, ~user, $HOME or ${HOME}. The table has no such row.
+		before='(?-u:^|[^t]|(^|[^\\])(\\\\)*t)'; quote="[\"']"; run="[\"'\\\\]*"
+		named=$(jq -rn --arg p "$wt" --arg home "$home" --arg real "$home_real" \
+			--arg before "$before" --arg quote "$quote" --arg run "$run" '
 			def regex: [explode[] | [.] | implode
-				| (if test("[A-Za-z0-9/._-]") then "" else "(\\\\\\\\)?" end)
-				+ (tojson[1:-1] | gsub("(?<m>[\\\\.*+?()|{}\\[\\]^$])"; "\\\(.m)"))] | add;
+				| if . == "/" then "\($run)/(\($run)(\\.\($run))?/)*"
+				elif test("[A-Za-z0-9]") then "(\($run)\($quote))?(\\\\\\\\)*\(.)"
+				else $run + ((if . == "\"" or . == "\\" then . else tojson[1:-1] end)
+					| gsub("(?<m>[\\\\.*+?()|{}\\[\\]^$])"; "\\\(.m)")) end] | add;
 			[$home, $real | . as $h | $p | select(startswith($h + "/")) | .[($h | length):]] | unique as $below
-			| "\($before)(\([$p, $home + $below[]] | unique | map(regex) | join("|")))" as $full
-			| [$full, ($below[] | "(~|\\$(HOME|\\{HOME\\})(\\\\\")?)\(regex)")] | join("|")')
+			| ([$p, $home + $below[]] | unique | map($before + regex)) + ($below | map("(~[A-Za-z0-9._-]*|HOME\\}?)" + regex))
+			| join("|")')
 		rg -l0 --no-config --no-ignore --hidden -aL -g '*.jsonl' -e "(${named})[._-]*(?-u:[^A-Za-z0-9._-]|\$)" -- "${dirs[@]}" > "$tmp/hits" 2>/dev/null
 		[ $? -le 1 ] || { warn "rg could not search every transcript"; known=no; }
 		if [ -s "$tmp/hits" ]; then

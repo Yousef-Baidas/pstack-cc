@@ -444,6 +444,43 @@ describe("a git operation in progress", () => {
   });
 });
 
+describe("open PRs from any author", () => {
+  // Answers the list of the operator's own PRs and the list for one branch.
+  function fakeGh(own: string, branch: string): void {
+    fakeTool("gh", 'case "$*" in\n*"--author @me"*) ' + own + ' ;;\n*"--head topic "*"--state open"*) ' + branch + " ;;\n*) exit 1 ;;\nesac");
+  }
+  const prs = (...list: object[]) => "echo '" + JSON.stringify(list) + "'";
+
+  it("holds a worktree whose branch has someone else's open PR", () => {
+    addWorktree("plain");
+    fakeGh(prs({ number: 8, state: "MERGED", headRefName: "topic" }), prs({ number: 7, state: "OPEN", headRefName: "topic" }));
+    expect(audit().rows).toMatchObject([{ bucket: "hold-open-pr", pr: "#7/open" }]);
+  });
+
+  it("keeps the state of your closed PR when no open one exists", () => {
+    addWorktree("plain");
+    fakeGh(prs({ number: 8, state: "MERGED", headRefName: "topic" }), prs());
+    expect(audit().rows).toMatchObject([{ bucket: "safe", pr: "#8/merged" }]);
+  });
+
+  it("is unknown when only the lookup by branch fails", () => {
+    addWorktree("plain");
+    fakeGh(prs({ number: 8, state: "MERGED", headRefName: "topic" }), "exit 1");
+    const { rows, stderr } = audit();
+    expect(rows).toMatchObject([{ bucket: UNKNOWN, pr: "?" }]);
+    expect(stderr).toContain("could not read PRs");
+  });
+
+  it("is unknown when the lookup by branch is cut", () => {
+    addWorktree("plain");
+    const other = Array.from({ length: 100 }, (_, number) => ({ number, state: "OPEN", headRefName: "other" }));
+    fakeGh(prs(), prs(...other));
+    const { rows, stderr } = audit();
+    expect(rows).toMatchObject([{ bucket: UNKNOWN, pr: "?" }]);
+    expect(stderr).toContain("gh returned 100 PRs");
+  });
+});
+
 describe("a locked worktree", () => {
   it.each([[], ["--reason", "agent\nrunning"]])("is unknown, with a warning", (...reason) => {
     const free = addWorktree("free", "free");

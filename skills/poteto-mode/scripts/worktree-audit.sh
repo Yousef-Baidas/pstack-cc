@@ -9,6 +9,9 @@
 # or revert is in progress there. stderr says which. Needs git 2.36 or newer, jq,
 # rg and gh.
 #
+# PR counts open PRs from any author, forks included, and closed ones only when
+# they are yours.
+#
 # LAST_CHAT counts chats started in the main worktree, in the worktree itself, or
 # in a subfolder of either. A chat started anywhere else is not seen. It may write
 # the path in full or from the home folder, as ~/, $HOME/ or ${HOME}/.
@@ -99,18 +102,27 @@ else
 	stat_fmt=(-L -f %m); fmt_day() { date -r "$1" '+%Y-%m-%d'; }
 fi
 
-# PR state by branch, fetched once as [{number, state, head}] with a lowercase
-# state. prs_complete=no means a branch missing from it may still have a PR: gh
-# failed, or the list was cut at the limit. A repo with no remote has no PRs.
+# Writes the PRs that gh lists for the given filters to file $1, as [{number,
+# state, head}] with a lowercase state. Fails when one may be missing: gh failed,
+# or it returned $2, the limit. A repo with no remote has no PRs.
+remotes=$(git remote) || remotes=unknown
+read_prs() {
+	local out=$1 limit=$2; shift 2
+	echo "[]" > "$out"
+	[ -n "$remotes" ] || return 0
+	if ! { gh pr list "$@" --limit "$limit" --json number,state,headRefName < /dev/null > "$tmp/gh" 2>/dev/null \
+		&& jq -es 'if length == 1 and (.[0] | type) == "array" then .[0] else error end
+			| map({number, state: (.state | ascii_downcase), head: .headRefName})' "$tmp/gh" > "$out" 2>/dev/null; }; then
+		echo "[]" > "$out"; warn "could not read PRs (needs gh, logged in, and jq)"; return 1
+	fi
+	jq -e --argjson limit "$limit" 'length < $limit' "$out" >/dev/null \
+		|| { warn "gh returned $limit PRs, so some are missing"; return 1; }
+}
+
+# Your own PRs, fetched once. Open PRs from others are looked up per branch below.
+# Someone else's closed PR says nothing about this worktree, so it is not read.
 prs="$tmp/prs"; prs_complete=yes
-if remotes=$(git remote) && [ -z "$remotes" ]; then echo "[]" > "$prs"
-elif ! { gh pr list --author "@me" --state all --limit 1000 --json number,state,headRefName > "$tmp/gh" 2>/dev/null \
-	&& jq -es 'if length == 1 and (.[0] | type) == "array" then .[0] else error end
-		| map({number, state: (.state | ascii_downcase), head: .headRefName})' "$tmp/gh" > "$prs" 2>/dev/null; }; then
-	echo "[]" > "$prs"; prs_complete=no; warn "could not read PRs (needs gh, logged in, and jq)"
-elif ! jq -e 'length < 1000' "$prs" >/dev/null; then
-	prs_complete=no; warn "gh returned 1000 PRs, so older ones are missing"
-fi
+read_prs "$prs" 1000 --author "@me" --state all || prs_complete=no
 
 # The home folder as written and with links resolved; git lists worktrees resolved.
 home=${HOME%/}
@@ -279,12 +291,17 @@ while IFS= read -r -d '' line; do
 		case "$branch" in refs/heads/*) branch=${branch#refs/heads/} ;; *) branch="" ;; esac
 	fi
 
-	# An open PR wins over a newer closed one from the same branch.
+	# An open PR wins over a newer closed one from the same branch. gh matches the
+	# branch name alone, so a fork's PR counts too.
 	pr="-"
 	if [ -n "$branch" ]; then
-		pr=$(jq -r --arg b "$branch" 'map(select(.head == $b)) | (map(select(.state == "open")) + .)[0]
-			| if . then "#\(.number)/\(.state)" else "-" end' "$prs" 2>/dev/null)
-		if [ -z "$pr" ] || [ "$pr$prs_complete" = "-no" ]; then pr="?"; known=no; fi
+		open_complete=yes
+		read_prs "$tmp/open" 100 --head "$branch" --state open || open_complete=no
+		pr=$(jq -rs --arg b "$branch" 'add | map(select(.head == $b)) | (map(select(.state == "open")) + .)[0]
+			| if . then "#\(.number)/\(.state)" else "-" end' "$tmp/open" "$prs" 2>/dev/null)
+		case "$pr" in */open) ;; *)
+			if [ -z "$pr" ] || [ "$open_complete" = no ] || [ "$pr$prs_complete" = "-no" ]; then pr="?"; known=no; fi ;;
+		esac
 	fi
 
 	# Most recent chat whose transcript names this worktree. After the path comes

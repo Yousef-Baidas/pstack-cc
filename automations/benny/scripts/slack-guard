@@ -1,10 +1,11 @@
-#!/usr/bin/env -S bun --no-env-file --config=/dev/null
-// Those flags matter: bun would otherwise load .env and run bunfig.toml's
-// preload from the current folder, which can hold a pull request's code.
+#!/usr/bin/env -S bun --cwd=/ --no-env-file --config=/dev/null
+// Those flags matter: bun would otherwise load .env, bunfig.toml and
+// tsconfig.json or jsconfig.json from the current folder and its parents, which
+// can hold a pull request's code.
 //
 // PreToolUse hook on benny's Slack posting tools. Lets a call through only when
 // it replies in a thread of the source channel, or goes to the operations channel,
-// and notifies nobody but the people it names.
+// and notifies nobody but the people it names. Call it by its absolute path.
 //
 // slack-guard --source <channel id> --channel-key <name> --thread-key <name> [--operations <channel id>]
 // The two keys are the posting tool's own names for its channel and thread inputs.
@@ -15,9 +16,10 @@ function block(reason: string): never {
   process.exit(2);
 }
 
-// Walks nested inputs, and block lists sent as a JSON string.
+// Walks every input but the channel itself, and block lists sent as a JSON string.
 function check(value: unknown): void {
   if (typeof value === "string") {
+    if (/^[CDG][A-Z0-9]{7,}$/.test(value)) block(`${value} is a second channel`);
     if (/<!(channel|here|everyone|subteam)|(?<![\w.])@(channel|here|everyone)\b/i.test(value)) block("the text would notify a whole group");
     if (/^\s*[[{]/.test(value)) {
       let parsed: unknown;
@@ -27,6 +29,8 @@ function check(value: unknown): void {
   } else if (value && typeof value === "object") {
     for (const [key, inner] of Object.entries(value)) {
       if ((/broadcast/i.test(key) && inner && inner !== "false") || inner === "broadcast") block(`${key} would reach the whole channel`);
+      if (/usergroup/i.test(key) || inner === "usergroup") block(`${key} would notify a whole group`);
+      if (/channel|conversation/i.test(key) && inner) block(`${key} is a second channel`);
       check(inner);
     }
   }
@@ -48,9 +52,9 @@ try {
   if (source === operations) block("the operations channel must not be the source channel");
 
   const input: Record<string, unknown> = JSON.parse(await Bun.stdin.text()).tool_input;
-  const channel = input[channelKey];
+  const { [channelKey]: channel, ...rest } = input;
   const thread = input[threadKey];
-  check(input);
+  check(rest);
   if (channel === source) {
     if (typeof thread !== "string" || !/^\d+\.\d+$/.test(thread)) block("a source channel post needs its thread timestamp");
   } else if (!operations || channel !== operations) {

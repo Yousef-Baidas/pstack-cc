@@ -26,12 +26,12 @@ Many of these never name the command; they say "commit", "diff against main" or 
 
 - **git and `gh`**
   - Scripts: `watch-pr`.
-  - Playbooks: Authoring a skill, Autopilot-full, Autopilot-stack, Babysit, Bug fix, Feature, Hillclimb, Opening a PR, Perf issue, Refactoring, Shipping, Visual parity.
+  - Playbooks: Authoring a skill, Autonomous run, Autopilot-full, Autopilot-stack, Babysit, Bug fix, Feature, Hillclimb, Opening a PR, Perf issue, Refactoring, Shipping, Visual parity.
   - Skills: `automate-me`, `blast-radius`, `correct`, `interrogate`, `maintain-verification-skill`, `recall`, `why`.
   - Automations: benny, to check for existing fixes and open draft PRs.
 - **git only**
   - Scripts: `worktree-audit.sh` (`gh` is optional there).
-  - Playbooks: Autonomous run, Pause safely, Session pickup, Worktree cleanup.
+  - Playbooks: Pause safely, Session pickup, Worktree cleanup.
   - Skills: `arena`, `create-formal-verification-skill`, `deslop`, `figure-it-out`, `maintain-formal-verification-skill`, `no-comments` with the `comment-sicko` agent, `no-prose`, `swarm` when it checks commits.
 - **`gh` only**
   - Skills: `ketchup` and `ketchup-video`, to check PR and CI state.

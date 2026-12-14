@@ -44,6 +44,7 @@ A prompt states the intent and the check for done. The playbook supplies the ste
 - Pre-answer what the agent would stop for, such as "don't ask me before committing".
 - Ask for a decision log to audit later.
 - Give an exit: "if you're truly stuck after a few hours, stop and write up why".
+- Start in a permission mode that rarely prompts, such as auto mode, never a bypass, and type `/bg` after the prompt so the run outlives the terminal.
 
 ## Steer in one line
 

@@ -39,7 +39,7 @@ When the model rule is missing and it matters, ask whether the user wants to pic
 2. Run [`/pstack-cc:setup-pstack`](../setup-pstack/SKILL.md). It asks for a reasoning budget, `medium` by default, maps a model to each role, and writes a rule. The rule applies to new sessions. Then it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
 3. Start a real task with `/pstack-cc:poteto-mode`, a goal, and a check that can pass or fail.
 
-Installing changes nothing until the user invokes a skill. Only `/pstack-cc:setup-pstack` loads from the user's words. The [README](../../README.md) and [guide page 1](../../docs/guide/01-setup.md) have the details. Offer to word their first prompt with them, per [`references/prompting.md`](references/prompting.md).
+Installing changes nothing until the user invokes a skill or turns on the `router` option below. Only `/pstack-cc:setup-pstack` loads from the user's words. The [README](../../README.md) and [guide page 1](../../docs/guide/01-setup.md) have the details. Offer to word their first prompt with them, per [`references/prompting.md`](references/prompting.md).
 
 If cost is the worry, say where the tokens go and how to spend fewer. pstack spends extra tokens on subagents and review panels. Rerun `/pstack-cc:setup-pstack` and pick a smaller budget or cheaper models. A role set to `inherit` runs on the chat's model and effort, which saves tokens when the chat runs on a cheaper model. A shorter panel list runs fewer subagents, one for each entry. Save `/pstack-cc:poteto-mode` for work that needs rigor.
 
@@ -55,6 +55,7 @@ Whether `/pstack-cc:poteto-mode` stays on depends on how the user starts it:
 
 - Typing `/pstack-cc:poteto-mode` puts the skill in the chat, and it stays there for later turns. A long chat can still stop following it, so type it again for each new task.
 - `claude --agent pstack-cc:poteto-agent`, run in a shell, starts a session that works this way from the first message. It runs on the agent's own model, Opus.
+- The plugin's `router` option does the same for every new session, on the session's own model. It's off by default. To turn it on, the user types `/plugin configure pstack-cc@pstack-cc`, turns on "Keep poteto-mode on", and starts a new session. The same command turns it off.
 
 Mid-chat, "new task" makes the mode match a fresh playbook. `/pstack-cc:poteto-mode` already uses `poteto-agent` for the subagents its playbook steps spawn. To get the same style from a subagent of your own, spawn it with `subagent_type: "pstack-cc:poteto-agent"`.
 
@@ -102,7 +103,7 @@ The default answer is `/pstack-cc:poteto-mode`, which runs most of the others wh
 | Stop agents from repeating the same mistakes in this repo | [`/pstack-cc:correct`](../correct/SKILL.md) |
 | Audit agent-facing prose, replace enforceable rules with code and checks, and prune the rest by blinded ablation | [`/pstack-cc:no-prose`](../no-prose/SKILL.md) |
 | Write or edit a skill | [`/pstack-cc:create-skill`](../create-skill/SKILL.md) |
-| Build a page whose buttons wake a bot over a webhook. Not ready to run in Claude Code yet, so say so | [`/pstack-cc:make-bot-ui`](../make-bot-ui/SKILL.md) |
+| Build a page whose buttons wake a Claude Code bot on this computer, one `claude -p` run for each click | [`/pstack-cc:make-bot-ui`](../make-bot-ui/SKILL.md) |
 | Find their way around pstack | `/pstack-cc:poteto-help` |
 
 If a skill directory next to this one is missing from the table, read its frontmatter and route by its description. The `principle-*` directories are covered under principles below.
@@ -118,8 +119,10 @@ Close calls:
 
 Not in pstack:
 
-- `/loop` and `/plan` are Claude Code built-ins, so they take no prefix.
+- `/loop`, `/plan`, and `/bg` are Claude Code built-ins, so they take no prefix.
 - pstack has no `/orchestrate` skill. If the slash menu shows `/orchestrate`, another plugin provides it.
+
+Benny, which triages Slack issue reports and can reproduce and fix confirmed bugs, ships with pstack but isn't a slash skill. The user opens Claude Code in the target repository and points it at [`FOR_AGENTS.md`](../../automations/benny/FOR_AGENTS.md). Its [README](../../automations/benny/README.md) says what it needs and what it may do.
 
 ## Playbooks and principles
 
@@ -138,18 +141,30 @@ pstack has no planning skill. Claude Code's plan mode (`/plan`) works alongside 
 
 Principles are one-rule skills that `/pstack-cc:poteto-mode` reads and cites in its replies. The user rarely invokes one. They steer with the names instead, as in "apply prove it works. show me the real output." Typing `/pstack-cc:principle-<name>` still loads one on demand. [Guide page 8](../../docs/guide/08-principles.md) lists them.
 
+## Leave a run going
+
+[Guide page 7](../../docs/guide/07-overnight.md) has the contract to send and everything to set up first. Read it, then answer the part they asked about:
+
+- **Keep working after the terminal closes.** Trust the folder, start in a permission mode that fits the work, such as `claude --permission-mode auto` and never a bypass, send the task with `/pstack-cc:poteto-mode`, then type `/bg`. The computer stays on and awake.
+- **See how it's going.** `claude agents` lists every background session, and `claude attach <id>` opens one. For a run with PR owners, `scripts/pstack-run status` in the plugin's folder, run from the user's repository, shows each owner and verifier. Give the user its absolute path, two folders up from this file's folder. The records and trails are in `.audit/` in the repository's main checkout.
+- **What the done check is.** A command the root of an unattended run sets for itself with `pstack-run done-check set`. A hook runs it when the session tries to finish, and sends the session back to work until it passes. It needs Bun. The user doesn't set it. They state a finish condition that can pass or fail.
+- **Stop it.** Reply to the root in `claude agents` and say stop. It clears its done check and stands its owners down. `claude stop` on the root alone leaves them running.
+
 ## Fix a run that went wrong
 
 | Symptom | Fix |
 |---|---|
-| The mode stopped applying after a few turns | Type `/pstack-cc:poteto-mode` again, and start each task with it. To have it on from the first message, start the session with `claude --agent pstack-cc:poteto-agent`. |
+| The mode stopped applying after a few turns | Type `/pstack-cc:poteto-mode` again, and start each task with it. To have it on from the first message, start the session with `claude --agent pstack-cc:poteto-agent`, or turn on the `router` option. |
 | A skill named in the middle of a prompt didn't run | Give the full name as a separate word with no punctuation attached, or start the message with it. |
 | A question got treated as the next step of the last task | Say "new task", or say the turn doesn't need the mode. |
 | A new model choice had no effect | The rule from `/pstack-cc:setup-pstack` applies to new sessions. Start one. |
 | Runs cost more than expected | See the cost paragraph under Get set up. |
 | A skill didn't load on its own | Only `/pstack-cc:setup-pstack` loads from the user's words. The others load when the user types them or when `/pstack-cc:poteto-mode` runs them, and it doesn't run every skill. |
 | Parallel agents overwrote each other | Give each agent its own worktree. |
-| An overnight run moved but finished nothing | `/loop` needs a check that can pass or fail, not a duration, and it fires only while the session is open. See [guide page 7](../../docs/guide/07-overnight.md). |
+| An overnight run moved but finished nothing | `/loop` needs a check that can pass or fail, not a duration, and it fires only while the session runs. A permission prompt holds the run too. See [guide page 7](../../docs/guide/07-overnight.md). |
+| An overnight run stopped when the terminal closed | Type `/bg` after sending the task, so it runs as a background session. |
+| A run stopped after a reboot | Run `claude agents` and reply to the root, such as "continue the run". It starts its loop and its owners again. |
+| A session won't finish and keeps naming a done check | The check still fails. Fix what it reports, or tell the session to stop, and it clears the check. |
 | The reply claims success from a green build | Ask for the real command, flow, stored value, or profile. That's the prove-it-works principle. |
 
 For a run that drifts, [`references/prompting.md`](references/prompting.md) has one-line steers. [Guide page 10](../../docs/guide/10-recipes-and-pitfalls.md) has more pitfalls and the recipes worth copying.

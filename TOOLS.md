@@ -19,20 +19,21 @@ Names such as `control-ui` are skills; type one as `/pstack-cc:control-ui`. [UPS
 | Tool | Needed by | Required? | Version | License |
 | --- | --- | --- | --- | --- |
 | git | see the list below | Required | none pinned | [GPL-2.0-only](https://github.com/git/git/blob/master/COPYING) |
+| git | `worktree-audit.sh` | Required | 2.36 or newer | as above |
 | GitHub CLI (`gh`) | see the list below | Required | none pinned | [MIT](https://github.com/cli/cli/blob/trunk/LICENSE) |
-| GitHub CLI (`gh`) | `worktree-audit.sh` | Optional: without it the PR column is empty | none pinned | as above |
-| jq | `worktree-audit.sh` | Required: without it every worktree is marked `unknown, check by hand` | none pinned | [MIT](https://github.com/jqlang/jq/blob/master/COPYING), with some bundled code under other permissive terms |
-| ripgrep (`rg`) | `worktree-audit.sh` | Required, for the same reason. It searches the transcripts in `~/.claude/projects/`, or in `projects/` under `CLAUDE_CONFIG_DIR` when that is set | none pinned | [MIT OR Unlicense](https://github.com/BurntSushi/ripgrep/blob/master/COPYING) |
+| GitHub CLI (`gh`) | `worktree-audit.sh` | Required, logged in, when the repo has a remote; see below the list | none pinned | as above |
+| jq | `worktree-audit.sh` | Required; see below the list | none pinned | [MIT](https://github.com/jqlang/jq/blob/master/COPYING), with some bundled code under other permissive terms |
+| ripgrep (`rg`) | `worktree-audit.sh` | Required; see below the list. It searches the transcripts in `~/.claude/projects/`, or in `projects/` under `CLAUDE_CONFIG_DIR` when that is set | none pinned | [MIT OR Unlicense](https://github.com/BurntSushi/ripgrep/blob/master/COPYING) |
 
 Many of these never name the command; they say "commit", "diff against main" or "read the PR".
 
 - **git and `gh`**
-  - Scripts: `watch-pr`.
+  - Scripts: `watch-pr`, `worktree-audit.sh`.
   - Playbooks: Authoring a skill, Autonomous run, Autopilot-full, Autopilot-stack, Babysit, Bug fix, Feature, Hillclimb, Opening a PR, Perf issue, Refactoring, Shipping, Visual parity.
   - Skills: `automate-me`, `blast-radius`, `correct`, `interrogate`, `maintain-verification-skill`, `recall`, `why`.
   - Automations: benny, to check for existing fixes and open draft PRs.
 - **git only**
-  - Scripts: `worktree-audit.sh` (`gh` is optional there), and `scripts/check-no-cursor-terms`, which lists the repo's files with `git ls-files`.
+  - Scripts: `scripts/check-no-cursor-terms`, which lists the repo's files with `git ls-files`.
   - Agents: `poteto-agent`, to check out the branch or commit its brief names.
   - Playbooks: Pause safely, Session pickup, Worktree cleanup.
   - Skills: `arena`, `create-formal-verification-skill`, `deslop`, `figure-it-out`, `maintain-formal-verification-skill`, `no-comments` with the `comment-sicko` agent, `no-prose`, `swarm`.
@@ -40,14 +41,14 @@ Many of these never name the command; they say "commit", "diff against main" or 
 - **`gh` only**
   - Skills: `ketchup` and `ketchup-video`, to check PR and CI state.
 
-`worktree-audit.sh` does not stop when `jq` or `rg` is missing, or when it can't parse a transcript or a path. It marks the worktree `unknown, check by hand`, never `safe`. `gh` is different: without it the PR column is empty, so an open PR no longer holds its worktree back.
+`worktree-audit.sh` does not stop when `gh`, `jq` or `rg` is missing, or when it can't read a transcript, a path or the worktree itself. If that leaves it unable to tell whether a worktree is safe to delete, it marks it `unknown, check by hand`, never `safe`, and prints the cause to stderr.
 
 ## Runtimes
 
 | Tool | Needed by | Required? | Version | License |
 | --- | --- | --- | --- | --- |
 | Bun | `skills/poteto-mode/scripts/` (`bootstrap.ts`, `watch-pr`), so the Babysit playbook | Required | none pinned | [MIT](https://github.com/oven-sh/bun/blob/main/LICENSE.md); includes LGPL-2 parts |
-| Bun | the `worktree-audit.sh` test, run with `bun test` | Required for that test only | none pinned | as above |
+| Bun | the `worktree-audit.sh` test, `bun test worktree-audit` in `skills/poteto-mode/scripts/` | Required for that test only, with git, `jq` and `rg` | none pinned | as above |
 | Node.js, Bun or Deno | `skills/statechart/scripts/statechart` | One of the three | Node 22.18 to 22.x or 23.6+, Bun 1.1.5+, Deno 2.0+ | [Node: MIT](https://github.com/nodejs/node/blob/main/LICENSE), [Deno: MIT](https://github.com/denoland/deno/blob/main/LICENSE.md) |
 | Node.js | `scripts/check-no-cursor-terms`, the check for leftover upstream names | Required for that check only | none pinned | as above |
 | Node.js | `control-cli`, as a pseudo-terminal script or a runtime inspector | Optional: one of tmux, Python, Node or Expect for the terminal; Node or Bun for the inspector | none pinned | as above |
@@ -74,7 +75,7 @@ Many of these never name the command; they say "commit", "diff against main" or 
 | Tool | Needed by | Required? | Version | License |
 | --- | --- | --- | --- | --- |
 | Playwright, over the Chrome DevTools Protocol for Electron and Chromium apps | `control-ui`, `create-verification-skill` | Optional: both use the repo's own browser tooling first | none pinned | [Apache-2.0](https://github.com/microsoft/playwright/blob/main/LICENSE) |
-| tmux | `control-cli`, `create-verification-skill` | Optional: one of tmux, Python, Node or Expect | none pinned | [ISC](https://github.com/tmux/tmux/blob/master/COPYING) |
+| tmux | `control-cli`, `create-verification-skill` | Optional: one of tmux, Python, Node or Expect | 3.2 or newer for `control-cli`'s Node inspector sample | [ISC](https://github.com/tmux/tmux/blob/master/COPYING) |
 | Python 3 | `control-cli` pseudo-terminal script | Optional, as above | none pinned | [PSF-2.0](https://github.com/python/cpython/blob/main/LICENSE) |
 | Expect | `control-cli`, `create-verification-skill` | Optional, as above | none pinned | [Public domain](https://github.com/tcltk-depot/expect/blob/main/license.terms) (no SPDX id) |
 | asciinema | `control-cli` terminal demos | Optional: only when a demo is asked for | none pinned | [GPL-3.0-or-later](https://github.com/asciinema/asciinema/blob/develop/Cargo.toml) |

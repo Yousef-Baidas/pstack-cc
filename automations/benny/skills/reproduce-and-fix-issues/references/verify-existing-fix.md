@@ -18,7 +18,7 @@ When several artifacts exist, choose the one linked from the source thread or tr
 
 ## Protect the working tree
 
-Use an isolated worktree or another clean checkout when the repository supports it. Do not overwrite user changes.
+Use this role's own worktree, `benny-reproduce`. Check out the baseline with `git switch --detach <revision>` and a pull request with `gh pr checkout <number> --detach`. Do not overwrite user changes.
 
 Record:
 
@@ -85,7 +85,7 @@ The baseline does not reproduce, the patched app cannot run, or the evidence doe
 
 - Do not claim success.
 - State which half could not be measured.
-- Keep the result in the operations thread or run output.
+- Keep the result in the operations thread or the wake's output.
 - Post nothing in the source thread unless a direct question requires an answer.
 
 ## Cleanup

@@ -1,0 +1,49 @@
+{
+  "enabledMcpjsonServers": [
+    "slack"
+  ],
+  "permissions": {
+    "allow": [
+      "Read(/{{REPO}}/.claude/**)",
+      "Read(/{{PSTACK_ROOT}}/**)",
+      "Bash({{REPO}}/.claude/automations/benny/scripts/report-state {{STATE_DIRECTORY}} *)",
+      "{{SLACK_READ_TOOL}}",
+      "{{SLACK_POST_TOOL}}",
+      "{{TRACKER_TOOL}}",
+      "Bash(git fetch origin)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr diff *)"
+    ],
+    "deny": [
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Bash(git push *)",
+      "WebFetch",
+      "WebSearch",
+      "PushNotification",
+      "RemoteTrigger",
+      "SendMessage",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr ready *)",
+      "Bash(gh workflow *)",
+      "Bash(gh release *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "{{SLACK_POST_TOOL}}",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{REPO}}/.claude/automations/benny/scripts/slack-guard --source {{SOURCE_CHANNEL_ID}} --channel-key {{CHANNEL_INPUT}} --thread-key {{THREAD_INPUT}}",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

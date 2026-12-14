@@ -1,0 +1,41 @@
+#!/usr/bin/env bun
+// PreToolUse hook on benny's Slack posting tools. Lets a call through only when
+// it replies in a thread of the source channel, or goes to the operations channel.
+//
+// slack-guard --source <channel id> --channel-key <name> --thread-key <name> [--operations <channel id>]
+// The two keys are the posting tool's own names for its channel and thread inputs.
+import { parseArgs } from "node:util";
+
+function block(reason: string): never {
+  console.error(`slack-guard: ${reason}. Post nothing.`);
+  process.exit(2);
+}
+
+try {
+  const { values } = parseArgs({
+    options: {
+      source: { type: "string" },
+      "channel-key": { type: "string" },
+      "thread-key": { type: "string" },
+      operations: { type: "string" },
+    },
+  });
+  const { source, operations } = values;
+  const channelKey = values["channel-key"];
+  const threadKey = values["thread-key"];
+  if (!source || !channelKey || !threadKey) block("--source, --channel-key and --thread-key are required");
+  if (source === operations) block("the operations channel must not be the source channel");
+
+  const input: Record<string, unknown> = JSON.parse(await Bun.stdin.text()).tool_input;
+  const channel = input[channelKey];
+  const thread = input[threadKey];
+  const broadcast = Object.entries(input).find(([key, value]) => /broadcast/i.test(key) && value && value !== "false");
+  if (broadcast) block(`${broadcast[0]} would show the reply in the channel`);
+  if (channel === source) {
+    if (typeof thread !== "string" || !/^\d+\.\d+$/.test(thread)) block("a source channel post needs its thread timestamp");
+  } else if (!operations || channel !== operations) {
+    block(`${JSON.stringify(channel)} is not a channel benny may post in`);
+  }
+} catch (error) {
+  block(String(error));
+}

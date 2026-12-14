@@ -1,51 +1,39 @@
 ---
 name: setup-benny
-description: Configure Benny and prepare its triage and repro automations. Use when installing Benny or changing its Slack, tracker, repository, routing, control, model, or budget settings.
+description: Configure Benny and prepare its triage and reproduce automations. Use when installing Benny or changing its Slack, tracker, repository, routing, control, model, or budget settings.
 disable-model-invocation: true
 ---
 
 # Set up Benny
 
-Benny ships as a dormant automation pack inside pstack. The plugin manifest exposes only pstack's normal skill root; this file and the two operational files are not slash skills.
+Benny ships as a dormant automation pack inside pstack-cc. The plugin manifest exposes only pstack's normal skill root; this file and the two operational files are not slash skills.
 
-The human enters setup by pointing Cursor at the pack's `FOR_AGENTS.md`. The bootstrap flow copies the whole pack into the target repository, then reads this file directly at `.cursor/automations/benny/skills/setup-benny/SKILL.md`.
+The human enters setup by pointing Claude Code at the pack's `FOR_AGENTS.md`. The bootstrap flow copies the whole pack into the target repository, then reads this file directly at `.claude/automations/benny/skills/setup-benny/SKILL.md`.
 
-Benny needs external configuration and two live Cursor automations.
+Benny needs external configuration, a connected Slack MCP server, and two live automations. Run setup in an interactive session in the target repository, where the human can answer.
 
-Do not create or update an automation until the user explicitly asks. Never put a secret value in plugin files, prompts, or committed configuration.
+Do not start, schedule or restart an automation until the user explicitly asks. Never put a secret value in pack files, prompts, or committed configuration.
 
-## 1. Copy the pack and enable shared pstack skills
+## 1. Copy the pack and find pstack's skills
 
-Do this before asking for Benny configuration and before invoking the built-in `/automate` skill.
+Do this before asking for Benny configuration.
 
-Ask which repository will run the automations. The source pack is the directory containing `FOR_AGENTS.md`. The destination is `<target-repository>/.cursor/automations/benny/`.
+Ask which repository will run the automations. The source pack is the directory containing `FOR_AGENTS.md`. The destination is `<target-repository>/.claude/automations/benny/`.
 
-Merge the entire source pack into the destination:
+Merge the entire source pack into the destination, except `scripts/scripts.test.ts`:
 
 1. Create the destination when it is absent.
-2. Copy every source file to the same relative path.
+2. Copy every source file to the same relative path, with its executable bit.
 3. Preserve destination-only files. Never delete unrelated files during install or refresh.
 4. Keep user-owned configuration, feature maps, and routing maps outside the destination. Never overwrite them.
 5. When an existing source-managed file differs, inspect the diff and merge without discarding local edits. If ownership is ambiguous, stop and ask before replacing it.
-6. Verify that the destination contains `FOR_AGENTS.md`, this setup file, both operational files, their references, and the templates.
+6. Verify that the destination contains `FOR_AGENTS.md`, this setup file, both operational files, their references, `references/wakes.md`, the agents, the scripts, and the templates.
 
 If this file is already being read from the target destination, treat the copy as complete and run the same verification before continuing.
 
-Add pstack to the target repository's `.cursor/settings.json`. If the file or `.cursor` directory does not exist, create it.
+Copy `../../agents/benny-reader.md` and `../../agents/benny-coder.md` to `<target-repository>/.claude/agents/`, where Claude Code finds them.
 
-Merge this entry into the existing JSON or JSONC:
-
-```json
-{
-	"plugins": {
-		"pstack": { "enabled": true }
-	}
-}
-```
-
-Preserve every unrelated top-level setting and every other plugin entry. If `plugins.pstack` already exists, change only its `enabled` value. Preserve comments and valid JSONC syntax when the file uses JSONC. Validate the file after editing it.
-
-Reload the target project or start a fresh agent rooted there. Verify that these shared pstack skills resolve from project scope:
+Find the pstack-cc plugin folder: `installPath` for `pstack-cc` in `claude plugin list --json`, or the folder the user loads it from. Put its absolute path in `pstack.root`. Verify that `<pstack.root>/skills/<name>/SKILL.md` exists for each of these:
 
 - `why`
 - `tdd`
@@ -57,38 +45,29 @@ Reload the target project or start a fresh agent rooted there. Verify that these
 - `principle-fix-root-causes`
 - `principle-prove-it-works`
 
-Do not count a skill loaded from the current session or a user-scoped plugin. The check must show that a fresh agent in the target repository receives pstack through project settings.
+If any is missing, stop and explain the failure. An installed plugin's folder changes with its version, so tell the user to check `pstack.root` after an update.
 
-If project-scoped plugin installation is unavailable or any shared dependency does not resolve, stop and explain the failure.
-
-The Benny files are read directly from `.cursor/automations/benny/`. Do not add that directory to a plugin manifest or expect its `SKILL.md` files to appear in the slash-skill list.
-
-Tell the user that `.cursor/settings.json`, `.cursor/automations/benny/`, and any referenced secret-free configuration must be committed before either automation is enabled. Do not commit them unless the user asks.
-
-Once this check passes, live automation prompts may read the committed operational files by their stable repository-relative paths. They must not embed a plugin cache path or copy the file contents.
+The Benny files are read directly from `.claude/automations/benny/`. Do not add that directory to a plugin manifest or expect its `SKILL.md` files to appear in the slash-skill list.
 
 ## 2. Adapt the configuration
 
-Open these copied examples:
+Create these user-owned copies in `<target-repository>/.claude/benny/`. These are configuration files, not pack files.
 
-- `../../templates/configuration.example.yaml`
-- `../reproduce-and-fix-issues/references/feature-map.example.md`
-
-Create user-owned copies outside `.cursor/automations/benny/`. These are configuration files, not pack files. Example locations:
-
-- Project config, such as `.cursor/benny/configuration.yaml`
-- Project feature map, such as `.cursor/benny/feature-map.md`
-- Project routing map, such as `.cursor/benny/routing.md`
-- User config, such as `~/.config/benny/configuration.yaml`
-- User feature map, such as `~/.config/benny/feature-map.md`
+| Copy | From |
+| --- | --- |
+| `configuration.yaml` | `../../templates/configuration.example.yaml` |
+| `triage.settings.json` | `../../templates/triage.settings.example.json` |
+| `reproduce.settings.json` | `../../templates/reproduce.settings.example.json` |
+| `start`, executable | `../../templates/start.example.sh` |
+| `feature-map.md` | `../reproduce-and-fix-issues/references/feature-map.example.md` |
+| `routing.md`, optional | `../triage-issue-reports/references/routing.example.md` |
+| `tracker.md` | written in section 4 |
 
 Fill one feature-map section for every user-facing feature the automation may reproduce. Keep it at the user point of view. Do not freeze implementation details or current code paths in the map.
 
 Do not edit the copied examples. Pack refreshes may update source-managed files after conflict review, but they must never touch the user-owned copies.
 
-Prefer committed, secret-free files in the target repository when a fresh automation checkout must read them. Otherwise paraphrase the required values into the live prompt. Reference a repository file only after the built-in `/automate` skill confirms that the file is committed in the repository where the automation runs.
-
-Use stable repository-relative paths for committed pack and configuration files. Never reference the plugin source directory or a plugin cache path from a live automation.
+Paths in `configuration.yaml` that start with `.claude/` are relative to the target repository's main checkout, also in the reproduce role's worktree. `state.directory`, `pstack.root` and everything in the settings files and `start` are absolute paths on this machine.
 
 ## 3. Fill the required choices
 
@@ -97,61 +76,65 @@ Ask for or confirm:
 - Source Slack channel ID
 - Optional operations or status channel ID
 - Repository URL and default branch
-- Triage identity or Slack user ID
+- The Slack user ID that the connected server posts as, for `slack.triage_identity_user_id`
 - Issue tracker type, team, project, labels, and intake status
-- Tracker adapter skill or MCP actions
 - Optional routing map path
-- Required control skill name
+- Required control skill path
 - Required user-facing feature-map path
 - Status emoji strings
 - Pull request URL format
-- Polling and effort budgets
-- Model slug for triage, repro, code work, and media review
+- Wake interval, lookback, and effort budgets
+- Models for triage, reproduce, readers, code work, and media review
 
-Use only model slugs shown as available in the user's Cursor model picker or supported model list. Do not guess a slug and do not carry over a private default.
+The default models are `opus medium` for triage, reproduce and code, `sonnet low` for readers, and `sonnet medium` for media review, because its answer decides whether a fix may start. The triage and reproduce models are set in `start`, the rest in `configuration.yaml`.
 
 The source channel, triage identity, repository, tracker adapter, control skill, and feature map must be explicit. Fail setup if any required value stays ambiguous.
 
-Use pstack's `unslop` skill on the final automation names, descriptions, and prompt shims before saving them.
+## 4. Connect Slack and the tracker
 
-## 4. Check integration capabilities
+Any Slack MCP server works if it can read a channel's history, read a thread, and reply in a thread. Read the server's own setup page before giving the user a command. Slack's hosted server is described at https://docs.slack.dev/ai/slack-mcp-server/connect-to-claude; a workspace admin has to approve it. With the client ID and callback port from that page, the user runs this in the target repository:
 
-The triage automation needs:
+```bash
+claude mcp add --transport http --scope project --client-id <client id> --callback-port <port> slack https://mcp.slack.com/mcp
+```
 
-- Read access to the configured source Slack channel and its threads
-- Thread-reply access in that channel
-- Attachment metadata and file download access when reports include media
-- Search, read, create, and update access through the configured issue-tracker adapter
+Project scope matters. It writes `.mcp.json`, the only place a wake loads servers from. Then the user opens `claude` in the repository, approves the server, and signs in from `/mcp` or with `claude mcp login slack`. The token stays with Claude Code. A server started from a command takes its token from the environment, so write `${NAME}` in `.mcp.json`, never the value, and remember that a background session gets only `PATH` from the shell.
 
-The repro automation needs:
+Read the tool names from the server. Do not guess them. Print the ones a wake really gets:
 
-- Read access to the source thread
-- Thread-reply access in the source channel
-- Optional post and edit access in the configured operations channel
-- Repository read and history access
-- A pull request action that can open a draft pull request
-- The configured control-adapter skill
+```bash
+claude -p --model haiku --setting-sources project --settings '{"enabledMcpjsonServers":["slack"]}' --permission-mode dontAsk --output-format stream-json --verbose "Reply with OK." < /dev/null | bun -e 'for (const line of (await Bun.stdin.text()).trim().split("\n")) { const m = JSON.parse(line); if (m.subtype === "init") console.log(m.mcp_servers, m.tools.filter((t) => t.startsWith("mcp__"))); }'
+```
 
-Prefer configured Cursor Slack actions for reads and posts. The optional `BENNY_SLACK_BOT_TOKEN` may fill a narrow gap such as editing one operations status message or downloading an attachment. Store the value in a secret manager or environment, not in YAML.
+From that list and each tool's description and inputs, fill:
 
-Do not use undocumented integration endpoints.
+- `slack.read_tools`: channel history, thread read, and, when offered, file read. Nothing else: no search, no direct messages.
+- `slack.post_tools`: the one tool that replies in a thread.
+- `slack.operations_edit_tool`: the tool that edits a message, when there is one and an operations channel is configured.
+- `{{CHANNEL_INPUT}}` and `{{THREAD_INPUT}}` in the settings files: the posting tool's own names for its channel and parent-timestamp inputs.
+
+If the server cannot reply in a thread, or cannot read a thread's replies with their author IDs, stop. If it cannot read files, triage says which attachments it could not read.
+
+Set up the tracker the same way: a project-scope MCP server, added to `enabledMcpjsonServers` in both settings files, or a command-line tool such as `gh issue`. Write `tracker.md`: one line for each operation in section 6 of `../triage-issue-reports/SKILL.md`, naming the exact tool or command. If one is missing, say so there; triage fails closed for that write.
+
+The reproduce role also needs `gh` signed in with permission to open a pull request, and the configured control skill.
 
 ## 5. Prepare the routing map
 
 If the user wants reroutes or owner pings:
 
-1. Copy `../triage-issue-reports/references/routing.example.md` outside `.cursor/automations/benny/`.
+1. Copy `../triage-issue-reports/references/routing.example.md` to `.claude/benny/routing.md`.
 2. Replace every placeholder with public or organization-local values.
 3. Keep owner pings off by default.
 4. Allow a ping only for a configured feature owner or a confirmed likely regression author.
 
-If no routing map is configured, triage may classify a report but must not guess a destination or owner.
+If no routing map is configured, set `routing.map_path` to `""`. Triage may classify a report but must not guess a destination or owner.
 
 ## 6. Verify the control adapter
 
 Read `../reproduce-and-fix-issues/references/control-adapter.md` and the user's completed feature map.
 
-Confirm that the named skill can:
+Confirm that the skill at `control.skill_path` can:
 
 - Bring up the target app
 - Navigate every mapped feature through the real UI
@@ -161,105 +144,74 @@ Confirm that the named skill can:
 - Start and stop a recording
 - Clean up its processes and temporary data
 
-If any capability is missing, leave the repro automation disabled. It must fail closed rather than claim a reproduction it did not perform.
+If any capability is missing, leave the reproduce automation disabled. It must fail closed rather than claim a reproduction it did not perform.
 
 ## 7. Prepare the live automations
 
-Ask whether this is first-time creation or configuration of existing automations.
+### Limit what a wake may do
 
-Read `../../FOR_AGENTS.md` from the copied pack as the primary user-intent source for either path. Use it to understand the two triggers, tools, instructions, outcomes, and shared rules.
+Replace every `{{...}}` in the two settings files and in `start`:
 
-### First-time creation
+| Placeholder | Value |
+| --- | --- |
+| `{{REPO}}` | absolute path of the main checkout |
+| `{{PSTACK_ROOT}}` | `pstack.root` |
+| `{{STATE_DIRECTORY}}` | `state.directory` |
+| `{{ARTIFACT_DIRECTORY}}` | `control.artifact_directory` |
+| `{{DEFAULT_BRANCH}}` | `repository.default_branch` |
+| `{{SLACK_READ_TOOL}}` | one allow entry for each of `slack.read_tools` |
+| `{{SLACK_POST_TOOL}}` | the tool in `slack.post_tools`, in the allow list and as the hook's matcher |
+| `{{TRACKER_TOOL}}` | one allow entry for each tool or command in `tracker.md`; for reproduce, only reading an issue |
+| `{{SOURCE_CHANNEL_ID}}`, `{{OPERATIONS_CHANNEL_ID}}` | the two channel IDs; with no operations channel, delete `--operations` and its value |
+| `{{CHANNEL_INPUT}}`, `{{THREAD_INPUT}}` | from section 4 |
+| `{{CONTROL_COMMAND}}`, `{{TEST_COMMAND}}` | one `Bash(<command> *)` entry for each command the control skill and the repository's checks run |
 
-Create one automation at a time.
+The example paths begin with one slash of their own, so `Read(/{{REPO}}/...)` becomes `Read(//home/you/...)`, which is how a rule names an absolute path. When `branch_prefix` is not `benny/`, change the push rule too. When `slack.mcp_server` is not `slack`, change `enabledMcpjsonServers` too. When `slack.operations_edit_tool` is set, allow it in the reproduce file and give it a second hook entry with the same command.
 
-For each automation:
+Keep the lists narrow. Never use a bare `Bash`, a whole-server rule such as `mcp__slack__*`, or `bypassPermissions`. A wake loads the project's own `.claude/settings.json` too, so read its `permissions.allow` and hooks with the user, and name anything that would let a wake post, merge or deploy.
 
-1. Read the matching copied prompt template as secondary internal source material.
-2. Turn `FOR_AGENTS.md`, the finished Benny configuration, and the template intent into a complete natural-language request.
-3. Tell the live prompt to read and follow its exact committed operational file under `.cursor/automations/benny/`.
-4. Use the stable repository-relative path, not a plugin source or cache path. Do not copy the operational file contents into the live prompt.
-5. Read and follow the built-in `automate` skill.
-6. Let `automate` discover Slack channels, the repository, and connected integrations.
-7. Let `automate` confirm that the copied pack and any referenced configuration files are committed in the same repository where the automation will run.
-8. Let `automate` show its draft table, obtain approval, ask readiness, and open the Automations editor.
-9. Finish the editor handoff for this automation before starting the next one.
+Both roles read `../../templates/triage-automation-prompt.md` or `../../templates/reproduce-automation-prompt.md` from the copied pack on every wake. `start` passes the path, so nothing is pasted into a session. Read `../../FOR_AGENTS.md` to check that the finished configuration matches the user's intent.
 
-Give `automate` this complete triage intent, filled from configuration:
+### Check it
 
-- Name `benny-triage`.
-- Read and follow `.cursor/automations/benny/skills/triage-issue-reports/SKILL.md` for every run.
-- Trigger on each new top-level report in the configured source Slack channel.
-- Read the triggering thread and reply only inside it.
-- Use the configured issue-tracker integration.
-- Classify, inspect evidence, trace cause, dedupe, and create only clear new bugs.
-- End one thread-only verdict with the configured `[benny:bug]`, `[benny:performance]`, or `[benny:other]` marker and optional tracker URL.
-- Never post a source-channel root message.
+1. No `{{` is left in `.claude/benny/`, and no placeholder in `configuration.yaml`.
+2. Both settings files parse as JSON and `configuration.yaml` as YAML.
+3. `state.directory`, `pstack.root`, the channel IDs and the tool names are the same everywhere they appear.
+4. `.claude/benny/start` with no argument prints its usage.
 
-After the triage editor handoff is complete, give `automate` this complete repro and fix intent:
+### Get approval
 
-- Name `benny-reproduce`.
-- Read and follow `.cursor/automations/benny/skills/reproduce-and-fix-issues/SKILL.md` for every run.
-- Trigger on the same new top-level reports in the configured source Slack channel.
-- Use the configured repository and default branch.
-- Read the source thread and reply only inside it.
-- Include pull request creation and the configured tracker, control-adapter, and feature-map requirements. Paraphrase mapped user paths and states unless `automate` confirms an eligible committed file in the same repository.
-- Wait for a trusted triage marker before acting.
-- Reproduce the exact symptom twice through the mapped real UI and capture evidence.
-- Verify an existing fix without authoring over it.
-- Attempt an optional bounded fix only after confirmed repro, then open a draft pull request when proof and checks pass.
-- Never post a source-channel root message.
+Show the user the source channel, the operations channel, the Slack account that will post, and what each role may do. Ask for explicit approval to post replies in that channel. Benny never merges, deploys, or messages anywhere else, and this approval covers nothing else.
 
-Do not duplicate `automate`'s Slack, repository, integration, completeness, authentication, draft-review, approval, readiness, or editor-handoff work.
+Then set `slack.start_after_ts` to the timestamp of the newest message in the channel, so older reports are left alone.
+
+### Choose how each role runs
+
+- **Default:** `.claude/benny/start triage` and `.claude/benny/start reproduce`. Each is a background session running `/loop`. The user runs both again after a reboot and every 30 days, when a loop expires.
+- **Scheduler:** `.claude/benny/start <role> --once` from a systemd timer, launchd or cron that the user sets up. Use it when benny must come back after a reboot without anyone, or when each wake should start with a fresh context.
+
+Never run both forms of one role.
 
 ### Existing automations
 
-The built-in `automate` skill is creation-only. Do not use it to search for, inspect, or update existing automations.
-
-Finish configuration, routing, control-adapter, and feature-map validation. Then give the user this concise editor checklist.
-
-For the existing triage automation, update:
-
-- Name and description
-- Direct instruction to read `.cursor/automations/benny/skills/triage-issue-reports/SKILL.md`
-- New top-level Slack report trigger and source channel
-- Slack thread read and reply capabilities
-- Issue-tracker integration
-- Paraphrased triage instructions, thread-only rule, and Benny verdict markers
-
-For the existing repro automation, update:
-
-- Name and description
-- Direct instruction to read `.cursor/automations/benny/skills/reproduce-and-fix-issues/SKILL.md`
-- Matching Slack trigger and source channel
-- Repository and default branch
-- Slack thread read and reply capabilities
-- Pull request action
-- Tracker, control-adapter, and feature-map requirements
-- Paraphrased marker wait, evidence, verification, and bounded-fix instructions
-
-Ask the user to update each existing automation directly in its Automations editor. Do not create replacements or duplicates.
-
-### Creation boundary
-
-Never call a direct automation backend service or backend automation tool. Never use a browser URL that carries draft fields. Never build or open a Cursor protocol deep link. For new automations, the only finish path is the built-in `automate` skill's reviewed Automations editor handoff.
-
-Do not enable either automation until the thread-safety test passes after the editor save.
+Do not create duplicates. Finish validation, then have the user stop the running session with `claude stop <id>` and start it again. `state.directory` keeps what was already handled. Never reset `slack.start_after_ts` to an earlier value unless the user wants older reports triaged.
 
 ## 8. Test thread safety
 
 Use a test channel or a harmless test report.
 
-Before testing, confirm that the target repository's `.cursor/settings.json`, `.cursor/automations/benny/`, and every referenced secret-free configuration file are committed on the branch used by the automation checkout. Confirm that both live prompts point at their exact committed operational files. If any check fails, stop. Tell the user that the automation cannot be enabled yet.
+Before testing, confirm that `.claude/automations/benny/`, `.claude/agents/benny-reader.md`, `.claude/agents/benny-coder.md`, `.mcp.json` and `.claude/benny/` are committed on the default branch and pushed, because the reproduce worktree starts from there. If any check fails, stop. Tell the user that the automation cannot be enabled yet.
 
-Verify:
+Run `.claude/benny/start triage --once`, then `.claude/benny/start reproduce --once`. Verify:
 
-1. Triage stores the root `thread_ts` and posts exactly one verdict as a reply.
+1. Triage stores the root timestamp and posts exactly one verdict as a reply.
 2. The verdict contains one configured marker.
-3. Repro accepts the marker only from the configured triage identity.
-4. Repro keeps the same immutable source coordinates.
+3. Reproduce accepts the marker only from the configured triage identity.
+4. Reproduce keeps the same immutable source coordinates.
 5. No source-channel root message appears.
 6. A delegated worker cannot use any Slack write action.
 7. Missing coordinates, a deleted parent, or a failed preflight produces no post and no tracker issue.
+8. A second `start triage --once` posts nothing new.
+9. `permission_denials` in the JSON output names nothing a wake needs.
 
-Enable normal traffic only after all seven checks pass.
+Enable normal traffic only after all nine checks pass.

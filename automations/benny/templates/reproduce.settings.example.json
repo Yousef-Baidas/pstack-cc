@@ -1,0 +1,60 @@
+{
+  "enabledMcpjsonServers": [
+    "slack"
+  ],
+  "permissions": {
+    "allow": [
+      "Read(/{{REPO}}/.claude/**)",
+      "Read(/{{PSTACK_ROOT}}/**)",
+      "Bash({{REPO}}/.claude/automations/benny/scripts/report-state {{STATE_DIRECTORY}} *)",
+      "{{SLACK_READ_TOOL}}",
+      "{{SLACK_POST_TOOL}}",
+      "{{TRACKER_TOOL}}",
+      "Bash(git fetch origin)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr diff *)",
+      "Read(/{{ARTIFACT_DIRECTORY}}/**)",
+      "Edit(/{{ARTIFACT_DIRECTORY}}/**)",
+      "Edit(*)",
+      "Bash({{CONTROL_COMMAND}} *)",
+      "Bash({{TEST_COMMAND}} *)",
+      "Bash(gh pr checkout *)",
+      "Bash(git switch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push origin benny/*)",
+      "Bash(gh pr create --draft *)"
+    ],
+    "deny": [
+      "WebFetch",
+      "WebSearch",
+      "PushNotification",
+      "RemoteTrigger",
+      "SendMessage",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr ready *)",
+      "Bash(gh workflow *)",
+      "Bash(gh release *)",
+      "Edit(.github/**)",
+      "Bash(git push *:*{{DEFAULT_BRANCH}}*)",
+      "Bash(git push * {{DEFAULT_BRANCH}})",
+      "Bash(git push *--force*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "{{SLACK_POST_TOOL}}",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{REPO}}/.claude/automations/benny/scripts/slack-guard --source {{SOURCE_CHANNEL_ID}} --channel-key {{CHANNEL_INPUT}} --thread-key {{THREAD_INPUT}} --operations {{OPERATIONS_CHANNEL_ID}}",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

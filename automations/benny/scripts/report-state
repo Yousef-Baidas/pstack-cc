@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Which Slack reports benny has handled. One directory per attempt:
+#   <state dir>/<stage>/<channel>/<ts>.<attempt>/{notes,done}
+# mkdir is atomic, so two overlapping wakes can't both claim a report.
+#
+# report-state <state dir> open   <stage> <minutes> <channel> <ts>...
+# report-state <state dir> claim  <stage> <minutes> <channel> <ts>
+# report-state <state dir> note   <stage> <channel> <ts> <attempt> <text>
+# report-state <state dir> finish <stage> <channel> <ts> <attempt> <outcome>
+# report-state <state dir> list   <stage> <channel> <hours>
+# report-state <state dir> show   <stage> <channel> <ts>
+#
+# <minutes> is how long a claim lasts after its last note.
+# Exit 0: done as asked. 2: bad call. 3: this report is not yours; stop.
+set -euo pipefail
+
+MAX_ATTEMPTS=3
+
+usage() { sed -n '6,11s/^# //p' "$0" >&2; exit 2; }
+bad() { echo "report-state: $1" >&2; exit 2; }
+not_yours() { echo "$1" >&2; exit 3; }
+number() { [[ $1 =~ ^[1-9][0-9]*$ ]] || bad "not a whole number above 0: $1"; }
+report() { [[ $1 =~ ^[0-9]+\.[0-9]+$ ]] || bad "not a Slack timestamp: $1"; }
+
+# Sets n to the newest attempt (0 when there is none) and dir to its directory.
+latest() {
+  n=0
+  while [[ -d "$base/$1.$((n + 1))" ]]; do n=$((n + 1)); done
+  dir="$base/$1.$n"
+}
+
+live() { [[ -n $(find "$dir" -maxdepth 0 -mmin "-$minutes") ]]; }
+
+# Sets why when the report can't be claimed.
+claimable() {
+  latest "$1"
+  why=
+  if ((n == 0)); then return 0; fi
+  if [[ -f $dir/done ]]; then why="done: $(cut -d' ' -f2- "$dir/done")"
+  elif live; then why="attempt $n is still running"
+  elif ((n >= MAX_ATTEMPTS)); then why="gave up after $n attempts that never finished"
+  fi
+  [[ -z $why ]]
+}
+
+# Prints what attempts 1 to $2 at report $1 noted.
+notes() {
+  local i
+  for ((i = 1; i <= $2; i++)); do
+    [[ ! -f $base/$1.$i/notes ]] || sed "s/^/attempt $i noted: /" "$base/$1.$i/notes"
+  done
+}
+
+[[ $# -ge 5 ]] || usage
+state=$1 command=$2 stage=$3
+shift 3
+[[ $state == /* ]] || bad "the state directory must be an absolute path: $state"
+[[ $stage =~ ^(triage|reproduce|fix)$ ]] || bad "unknown stage: $stage"
+if [[ $command == open || $command == claim ]]; then
+  number "$1"
+  minutes=$1
+  shift
+fi
+[[ $# -ge 2 ]] || usage
+[[ $1 =~ ^[A-Z0-9]+$ ]] || bad "not a Slack channel id: $1"
+base=$state/$stage/$1
+shift
+
+case $command in
+  open)
+    for ts; do report "$ts"; done
+    for ts; do
+      if claimable "$ts"; then echo "$ts"
+      elif [[ $why == gave* ]]; then echo "$ts $why" >&2
+      fi
+    done
+    ;;
+  claim)
+    [[ $# -eq 1 ]] || usage
+    report "$1"
+    claimable "$1" || not_yours "$why"
+    mkdir -p "$base"
+    next=$((n + 1))
+    mkdir "$base/$1.$next" 2>/dev/null || not_yours "another wake claimed it first"
+    echo "attempt $next"
+    notes "$1" "$n"
+    ;;
+  note | finish)
+    [[ $# -eq 3 && -n $3 && $3 != *$'\n'* ]] || usage
+    report "$1"
+    number "$2"
+    latest "$1"
+    [[ $n -eq $2 ]] || not_yours "attempt $2 is not the newest attempt ($n)"
+    [[ ! -f $dir/done ]] || not_yours "already finished"
+    if [[ $command == note ]]; then
+      printf '%s\n' "$3" >>"$dir/notes"
+      touch "$dir"
+    else
+      printf '%s %s\n' "$(date +%s)" "$3" >"$dir/done"
+    fi
+    ;;
+  list)
+    [[ $# -eq 1 ]] || usage
+    number "$1"
+    now=$(date +%s)
+    for file in "$base"/*/done; do
+      [[ -f $file ]] || continue
+      read -r at outcome <"$file"
+      age=$(((now - at) / 60))
+      name=$(basename "$(dirname "$file")")
+      if ((age < $1 * 60)); then echo "${name%.*} finished $age minutes ago: $outcome"; fi
+    done
+    ;;
+  show)
+    [[ $# -eq 1 ]] || usage
+    report "$1"
+    latest "$1"
+    notes "$1" "$n"
+    [[ ! -f $dir/done ]] || echo "finished: $(cut -d' ' -f2- "$dir/done")"
+    ;;
+  *) usage ;;
+esac

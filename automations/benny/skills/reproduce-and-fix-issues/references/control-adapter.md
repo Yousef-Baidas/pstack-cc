@@ -2,9 +2,9 @@
 
 Benny does not know how to start or drive every app. The user must configure one control skill or adapter that implements this contract for the target app.
 
-Set its skill name in `control.skill_name`.
+Set the path of its `SKILL.md` in `control.skill_path`. Benny reads that file and follows it.
 
-Set the completed user-facing feature map path in `control.feature_map_path`. Copy and fill [`feature-map.example.md`](./feature-map.example.md) outside `.cursor/automations/benny/` instead of editing the copied example.
+Set the completed user-facing feature map path in `control.feature_map_path`. Copy and fill [`feature-map.example.md`](./feature-map.example.md) outside `.claude/automations/benny/` instead of editing the copied example.
 
 If the skill, feature map, or a required capability is absent, ambiguous, or incomplete, repro and fix work must fail closed.
 
@@ -137,6 +137,8 @@ The adapter must:
 - Keep captures outside the repository.
 - Support a fresh or reset state between the two repro attempts.
 - Avoid production changes unless the user explicitly configured a safe test action.
+- Name the shell commands it runs, so setup can allow exactly those.
+- Run without questions: a command that is not allowed is refused, not prompted for.
 
 ## Environment translation
 
@@ -154,7 +156,7 @@ Hardware prompts, operating-system permission dialogs, device-only APIs, and una
 
 ## Setup check
 
-Before enabling the repro automation, run one harmless adapter check:
+Before starting the reproduce role, run one harmless adapter check:
 
 1. Bring up the app.
 2. Confirm the stable app marker.

@@ -11,7 +11,7 @@ Four places install something, or tell the agent to, so know about them first:
 
 Names such as `control-ui` are skills; type one as `/pstack-cc:control-ui`. [UPSTREAM.md](./UPSTREAM.md) says where each part comes from. `create-skill` checks a skill with `claude plugin validate`, which comes with Claude Code. `make-bot-ui` needs Claude Code 2.1.259 or later, `scripts/pstack-run` and overnight runs 2.1.281 or later, and benny 2.1.341 or later. Before 2.1.330 a `/loop` lasts 7 days instead of 30.
 
-"Required" means the skill or script can't do its job without the tool. Paths are relative to the repo root; `playbooks/` is short for `skills/poteto-mode/playbooks/`. Commands every Linux or macOS system has (bash, awk, curl, `top`, `df`) are left out.
+"Required" means the skill or script can't do its job without the tool. Paths are relative to the repo root; `playbooks/` is short for `skills/poteto-mode/playbooks/`. Commands every Linux or macOS system has (bash, awk, curl, `top`, `df`) are left out, except `ps`, because benny needs an option some versions lack.
 
 ## Git and pull requests
 
@@ -51,6 +51,7 @@ Many of these never name the command; they say "commit", "diff against main" or 
 | Bun | `scripts/pstack-run`, so the Autopilot and Shipping playbooks' background sessions and the done check | Required. Without Bun on `PATH`, the Stop hook (`hooks/stop.sh`) skips the done check and says so | 1.3.3 or newer, for [`--no-env-file`](https://bun.com/blog/bun-v1.3.3#no-env-file) | as above |
 | Bun | the `pstack-run` test, `bun test scripts/pstack-run.test.ts` | Required for that test only, with git | 1.3.3 or newer, as above | as above |
 | Bun | `automations/benny/`: its `start` script, the `slack-guard` hook and one setup command | Required | 1.3.3 or newer, as above | as above |
+| `ps` that knows `-o lstart` | `automations/benny/`, for its `start` script | Required. Small container images often lack it, and BusyBox's `ps` doesn't know the option. On Linux, install procps | none pinned | [procps: GPL-2.0-or-later and LGPL-2.1-or-later](https://gitlab.com/procps-ng/procps/-/blob/master/COPYING) |
 | Bun | the benny script tests, `bun test automations/benny/scripts` | Required for those tests only | 1.3.3 or newer, as above | as above |
 | Bun or Node.js | `make-bot-ui`, to run `server.mjs`, which uses no packages | One of the two | none pinned | as above, [Node: MIT](https://github.com/nodejs/node/blob/main/LICENSE) |
 | Bun | the `worktree-audit.sh` test, `bun test worktree-audit` in `skills/poteto-mode/scripts/` | Required for that test only, with git, `jq` and `rg` | none pinned | as above |

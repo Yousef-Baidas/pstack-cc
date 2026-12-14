@@ -1,6 +1,15 @@
-#!/usr/bin/env bun
-import { ensureDependenciesInstalled } from "../bootstrap.ts";
-
-ensureDependenciesInstalled();
-const { main } = await import("./cli.ts");
-process.exitCode = await main(process.argv.slice(2));
+#!/bin/sh
+# Bun runs code named by files in the folder it starts in (.env, bunfig.toml, tsconfig.json,
+# jsconfig.json), and that folder is a project's. So it starts here, and watch-pr.ts goes back.
+WATCH_PR_CWD=$PWD
+export WATCH_PR_CWD
+self=$0
+while [ -L "$self" ]; do
+	link=$(readlink "$self")
+	case $link in
+	/*) self=$link ;;
+	*) self=$(dirname -- "$self")/$link ;;
+	esac
+done
+CDPATH= cd -- "$(dirname -- "$self")" 2>/dev/null || exit 1
+exec bun --no-env-file --config=/dev/null ./watch-pr.ts "$@"

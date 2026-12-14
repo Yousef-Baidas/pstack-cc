@@ -29,7 +29,7 @@ Merge the entire source pack into the destination, except `scripts/scripts.test.
 5. When an existing source-managed file differs, inspect the diff and merge without discarding local edits. If ownership is ambiguous, stop and ask before replacing it.
 6. Verify that the destination contains `FOR_AGENTS.md`, this setup file, both operational files, their references, `references/wakes.md`, the agents, the scripts, and the templates.
 
-If this file is already being read from the target destination, treat the copy as complete and run the same verification before continuing.
+If this file is already being read from the target destination, nothing is copied. For an update that is the wrong source: stop, find the plugin folder as described below, and start again from `automations/benny/FOR_AGENTS.md` in it. Otherwise treat the copy as complete and run the same verification before continuing.
 
 Copy `../../agents/benny-reader.md` and `../../agents/benny-coder.md` to `<target-repository>/.claude/agents/`, where Claude Code finds them.
 

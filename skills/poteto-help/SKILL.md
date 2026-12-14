@@ -82,9 +82,9 @@ The default answer is `/pstack-cc:poteto-mode`, which runs most of the others wh
 | Fix a bug test-first when a cheap local test exists | [`/pstack-cc:tdd`](../tdd/SKILL.md) |
 | Apply TypeScript rules to `.ts` or `.tsx` work | [`/pstack-cc:typescript-best-practices`](../typescript-best-practices/SKILL.md) |
 | Strip comments before review, using a reviewer that didn't write them | [`/pstack-cc:no-comments`](../no-comments/SKILL.md) |
-| Strip AI slop out of a code diff before committing. Not in this version yet, so say so | `/pstack-cc:deslop` |
-| Drive and inspect a web, IDE, or Electron UI. Not in this version yet, so say so | `/pstack-cc:control-ui` |
-| Drive a CLI or TUI. Not in this version yet, so say so | `/pstack-cc:control-cli` |
+| Strip AI slop out of a code diff before committing | [`/pstack-cc:deslop`](../deslop/SKILL.md) |
+| Drive and inspect a web, IDE, or Electron UI | [`/pstack-cc:control-ui`](../control-ui/SKILL.md) |
+| Drive a CLI or TUI | [`/pstack-cc:control-cli`](../control-cli/SKILL.md) |
 | Clean AI tells out of prose | [`/pstack-cc:unslop`](../unslop/SKILL.md) |
 | Write docs, an RFC, a README, a PR description, or a commit message to a standard | [`/pstack-cc:technical-writing`](../technical-writing/SKILL.md) |
 | Hear the last reply again in plain words | [`/pstack-cc:bro`](../bro/SKILL.md) |
@@ -101,7 +101,7 @@ The default answer is `/pstack-cc:poteto-mode`, which runs most of the others wh
 | Turn what a finished task taught into skill edits | [`/pstack-cc:reflect`](../reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`/pstack-cc:correct`](../correct/SKILL.md) |
 | Audit agent-facing prose, replace enforceable rules with code and checks, and prune the rest by blinded ablation | [`/pstack-cc:no-prose`](../no-prose/SKILL.md) |
-| Write or edit a skill. Not in this version yet, so say so | `/pstack-cc:create-skill` |
+| Write or edit a skill | [`/pstack-cc:create-skill`](../create-skill/SKILL.md) |
 | Build a page whose buttons wake a bot over a webhook. Not ready to run in Claude Code yet, so say so | [`/pstack-cc:make-bot-ui`](../make-bot-ui/SKILL.md) |
 | Find their way around pstack | `/pstack-cc:poteto-help` |
 

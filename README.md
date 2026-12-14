@@ -35,7 +35,7 @@ claude code prefixes plugin commands and agents with the plugin's name, so every
 
 claude code leaves auto-update off for third-party marketplaces, so pstack-cc stays on the version you installed. to turn it on, run `/plugin`, open the **marketplaces** tab, select `pstack-cc`, and turn auto-update on. to update once by hand, run `claude plugin update pstack-cc@pstack-cc` in your shell.
 
-pstack-cc installs no tools for you. [`TOOLS.md`](./TOOLS.md) lists the free ones it uses and which skills need each.
+pstack-cc installs no tools for you, except in the cases [`TOOLS.md`](./TOOLS.md) lists at the top. that file also names the free tools it uses and which skills need each.
 
 ## get started
 
@@ -164,10 +164,10 @@ the skill stays in the chat after you type it once, so follow-ups need no comman
 | [`/pstack-cc:statechart`](./skills/statechart/SKILL.md) | someone who owns the behavior or proof needs to see it, not read a spec. checks a tla+ model or a lean 4 proof, draws it as mermaid, marks each rule break or unproven gap, and gives the shortest path to each one. |
 | [`/pstack-cc:unslop`](./skills/unslop/SKILL.md) | you're cleaning up writing. removes AI tells. |
 | [`/pstack-cc:bro`](./skills/bro/SKILL.md) | you want the last message restated in plain human language, no jargon. |
-| `/pstack-cc:deslop` | you want ai slop stripped from a diff before you commit: narrating comments, needless guards, odd casts, deep nesting. |
-| `/pstack-cc:control-ui` | you want the agent to drive and inspect a web, ide, or electron ui. |
-| `/pstack-cc:control-cli` | you want the agent to drive a cli or tui. |
-| `/pstack-cc:create-skill` | you want to write or edit a skill. |
+| `/pstack-cc:deslop` | you want ai slop stripped from a diff before you commit: narrating comments, needless guards, odd casts, deep nesting. not in this version yet. |
+| `/pstack-cc:control-ui` | you want the agent to drive and inspect a web, ide, or electron ui. not in this version yet. |
+| `/pstack-cc:control-cli` | you want the agent to drive a cli or tui. not in this version yet. |
+| `/pstack-cc:create-skill` | you want to write or edit a skill. not in this version yet. |
 | [`/pstack-cc:technical-writing`](./skills/technical-writing/SKILL.md) | layered doc standard (Diátaxis + Google developer style + STE + Global English) for docs, RFCs, readmes, PR descriptions, commit messages. |
 
 </details>

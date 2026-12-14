@@ -54,7 +54,7 @@ Other tools can read the skills, because they use the Agent Skills format. But m
 Whether `/pstack-cc:poteto-mode` stays on depends on how the user starts it:
 
 - Typing `/pstack-cc:poteto-mode` puts the skill in the chat, and it stays there for later turns. A long chat can still stop following it, so type it again for each new task.
-- `claude --agent pstack-cc:poteto-agent`, run in a shell, starts a session that works this way from the first message. It runs on the agent's own model and effort, Opus at `medium`.
+- `claude --agent pstack-cc:poteto-agent`, run in a shell, starts a session that works this way from the first message. It runs on the agent's own model, Opus.
 
 Mid-chat, "new task" makes the mode match a fresh playbook. `/pstack-cc:poteto-mode` already uses `poteto-agent` for the subagents its playbook steps spawn. To get the same style from a subagent of your own, spawn it with `subagent_type: "pstack-cc:poteto-agent"`.
 
@@ -82,9 +82,9 @@ The default answer is `/pstack-cc:poteto-mode`, which runs most of the others wh
 | Fix a bug test-first when a cheap local test exists | [`/pstack-cc:tdd`](../tdd/SKILL.md) |
 | Apply TypeScript rules to `.ts` or `.tsx` work | [`/pstack-cc:typescript-best-practices`](../typescript-best-practices/SKILL.md) |
 | Strip comments before review, using a reviewer that didn't write them | [`/pstack-cc:no-comments`](../no-comments/SKILL.md) |
-| Strip AI slop out of a code diff before committing | `/pstack-cc:deslop` |
-| Drive and inspect a web, IDE, or Electron UI | `/pstack-cc:control-ui` |
-| Drive a CLI or TUI | `/pstack-cc:control-cli` |
+| Strip AI slop out of a code diff before committing. Not in this version yet, so say so | `/pstack-cc:deslop` |
+| Drive and inspect a web, IDE, or Electron UI. Not in this version yet, so say so | `/pstack-cc:control-ui` |
+| Drive a CLI or TUI. Not in this version yet, so say so | `/pstack-cc:control-cli` |
 | Clean AI tells out of prose | [`/pstack-cc:unslop`](../unslop/SKILL.md) |
 | Write docs, an RFC, a README, a PR description, or a commit message to a standard | [`/pstack-cc:technical-writing`](../technical-writing/SKILL.md) |
 | Hear the last reply again in plain words | [`/pstack-cc:bro`](../bro/SKILL.md) |
@@ -101,7 +101,7 @@ The default answer is `/pstack-cc:poteto-mode`, which runs most of the others wh
 | Turn what a finished task taught into skill edits | [`/pstack-cc:reflect`](../reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`/pstack-cc:correct`](../correct/SKILL.md) |
 | Audit agent-facing prose, replace enforceable rules with code and checks, and prune the rest by blinded ablation | [`/pstack-cc:no-prose`](../no-prose/SKILL.md) |
-| Write or edit a skill | `/pstack-cc:create-skill` |
+| Write or edit a skill. Not in this version yet, so say so | `/pstack-cc:create-skill` |
 | Build a page whose buttons wake a bot over a webhook. Not ready to run in Claude Code yet, so say so | [`/pstack-cc:make-bot-ui`](../make-bot-ui/SKILL.md) |
 | Find their way around pstack | `/pstack-cc:poteto-help` |
 

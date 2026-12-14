@@ -12,6 +12,8 @@ Start smaller than you think. You don't need many skills on day one, or even thi
 
 You don't describe your style, because [`/pstack-cc:automate-me`](../../skills/automate-me/SKILL.md) reads it out of your history. It mines your recent transcripts in the active workspace for repeated preferences, in how you like replies, delegation, verification, code, prose, and process, then asks you which patterns are really you. It drafts `.claude/skills/<your-name>-mode/SKILL.md` with the **create-skill** skill, runs the draft through [`/pstack-cc:unslop`](../../skills/unslop/SKILL.md), and opens a PR from a worktree so you review it like any other change.
 
+The **create-skill** skill, which `/pstack-cc:automate-me` and the authoring playbook below both use, isn't in this version yet.
+
 Run it again whenever your habits drift:
 
 ```text

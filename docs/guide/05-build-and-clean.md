@@ -58,6 +58,8 @@ In context, that's enough. [`/pstack-cc:tdd`](../../skills/tdd/SKILL.md) writes 
 
 The [Opening a PR playbook](../../skills/poteto-mode/playbooks/opening-a-pr.md) runs `/pstack-cc:deslop` on the diff before each commit, and poteto-mode applies [`/pstack-cc:unslop`](../../skills/unslop/SKILL.md) to the PR description and commit bodies. `/pstack-cc:deslop` removes what an agent leaves behind in code: narrating comments, unsupported guards, casts that only silence the type checker, and nesting that early returns would flatten.
 
+`/pstack-cc:deslop` isn't in this version yet. Until it is, ask for the same outcome in plain words: remove narrating comments, unsupported guards, dead compatibility paths, and unrelated edits.
+
 For prose, `/pstack-cc:unslop` takes a target and any extra rules you have:
 
 ```text

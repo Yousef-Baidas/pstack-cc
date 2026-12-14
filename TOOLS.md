@@ -1,6 +1,6 @@
 # Tools
 
-The free tools pstack-cc uses, what needs each one, and its license. **pstack-cc installs none of them; the operator does.**
+The free tools pstack-cc uses, what needs each one, and its license. **Apart from the cases below, pstack-cc installs none of them; the operator does.**
 
 Five places install something, or tell the agent to, so know about them first:
 
@@ -10,7 +10,7 @@ Five places install something, or tell the agent to, so know about them first:
 - The `statechart` render tests run `npm install` into `~/.cache/statechart`.
 - `skills/make-bot-ui/SKILL.md` tells the agent to run Tailscale's install script with `sudo`. In pstack-cc, installing Tailscale is the operator's step: do it yourself before you use the skill.
 
-Names such as `control-ui` are skills; type one as `/pstack-cc:control-ui`. `deslop`, `control-ui` and `control-cli` are added in a later phase, and [UPSTREAM.md](./UPSTREAM.md) names their source.
+Names such as `control-ui` are skills; type one as `/pstack-cc:control-ui`. `deslop`, `control-ui`, `control-cli` and `create-skill` are added in a later phase, and [UPSTREAM.md](./UPSTREAM.md) says where each comes from.
 
 "Required" means the skill or script can't do its job without the tool. Paths are relative to the repo root; `playbooks/` is short for `skills/poteto-mode/playbooks/`. Commands every Linux or macOS system has (bash, awk, curl, `top`, `df`) are left out.
 
@@ -22,7 +22,7 @@ Names such as `control-ui` are skills; type one as `/pstack-cc:control-ui`. `des
 | GitHub CLI (`gh`) | see the list below | Required | none pinned | [MIT](https://github.com/cli/cli/blob/trunk/LICENSE) |
 | GitHub CLI (`gh`) | `worktree-audit.sh` | Optional: without it the PR column is empty | none pinned | as above |
 | jq | `worktree-audit.sh` | Required for the PR column | none pinned | [MIT](https://github.com/jqlang/jq/blob/master/COPYING), with some bundled code under other permissive terms |
-| ripgrep (`rg`) | `worktree-audit.sh` | Required for the last-chat column, read from the transcripts in `~/.claude/projects/` | none pinned | [MIT OR Unlicense](https://github.com/BurntSushi/ripgrep/blob/master/COPYING) |
+| ripgrep (`rg`) | `worktree-audit.sh` | Required for the last-chat column, read from the transcripts in `~/.claude/projects/`, or in `projects/` under `CLAUDE_CONFIG_DIR` when that is set | none pinned | [MIT OR Unlicense](https://github.com/BurntSushi/ripgrep/blob/master/COPYING) |
 
 Many of these never name the command; they say "commit", "diff against main" or "read the PR".
 
@@ -32,7 +32,8 @@ Many of these never name the command; they say "commit", "diff against main" or 
   - Skills: `automate-me`, `blast-radius`, `correct`, `interrogate`, `maintain-verification-skill`, `recall`, `why`.
   - Automations: benny, to check for existing fixes and open draft PRs.
 - **git only**
-  - Scripts: `worktree-audit.sh` (`gh` is optional there).
+  - Scripts: `worktree-audit.sh` (`gh` is optional there), and `scripts/check-no-cursor-terms`, which lists the repo's files with `git ls-files`.
+  - Agents: `poteto-agent`, to check out the branch or commit its brief names.
   - Playbooks: Pause safely, Session pickup, Worktree cleanup.
   - Skills: `arena`, `create-formal-verification-skill`, `deslop`, `figure-it-out`, `maintain-formal-verification-skill`, `no-comments` with the `comment-sicko` agent, `no-prose`, `swarm`.
   - Any skill that starts subagents: git makes the worktree for a worker that edits files, and `git status` checks that a read-only one changed nothing.
@@ -47,7 +48,10 @@ Many of these never name the command; they say "commit", "diff against main" or 
 | --- | --- | --- | --- | --- |
 | Bun | `skills/poteto-mode/scripts/` (`bootstrap.ts`, `watch-pr`), so the Babysit playbook | Required | none pinned | [MIT](https://github.com/oven-sh/bun/blob/main/LICENSE.md); includes LGPL-2 parts |
 | Node.js, Bun or Deno | `skills/statechart/scripts/statechart` | One of the three | Node 22.18 to 22.x or 23.6+, Bun 1.1.5+, Deno 2.0+ | [Node: MIT](https://github.com/nodejs/node/blob/main/LICENSE), [Deno: MIT](https://github.com/denoland/deno/blob/main/LICENSE.md) |
-| Node.js and npm | `statechart` tests | Required for the tests only | as above | Node as above, [npm: Artistic-2.0](https://github.com/npm/cli/blob/latest/LICENSE) |
+| Node.js | `scripts/check-no-cursor-terms`, the check for leftover upstream names | Required for that check only | none pinned | as above |
+| Node.js | `control-cli`, as a pseudo-terminal script or a runtime inspector | Optional: one of tmux, Python, Node or Expect for the terminal; Node or Bun for the inspector | none pinned | as above |
+| Node.js | `benchmark-checklist`, for `node --cpu-prof` | Optional: one of the profilers it names as examples | none pinned | as above |
+| Node.js and npm | `statechart` tests | Required for the tests only | Node as for `statechart` | Node as above, [npm: Artistic-2.0](https://github.com/npm/cli/blob/latest/LICENSE) |
 
 ### npm packages
 

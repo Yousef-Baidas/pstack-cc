@@ -21,7 +21,7 @@ pstack-cc is a port of [pstack](https://github.com/cursor/plugins/tree/main/psta
 | `LICENSE` (first notice) | `pstack/LICENSE` |
 | `NOTICES` (license text) | `cursor-team-kit/LICENSE` |
 
-Everything else was written for pstack-cc.
+Everything else was written for pstack-cc. That includes `skills/create-skill/`, which is added in a later phase and has no upstream source.
 
 One upstream file is left out on purpose: `docs/harness/claude-code.md`, the adapter that maps Cursor names to Claude Code. pstack-cc writes the Claude Code names into the skills and docs instead, so the line that tells a skill to read the adapter is gone too.
 

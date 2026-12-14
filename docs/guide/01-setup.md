@@ -71,6 +71,6 @@ From here you can type normal follow-ups. The skill stays in the chat after you 
 claude --agent pstack-cc:poteto-agent
 ```
 
-That session runs on the agent's own model and effort, Opus at `medium`.
+That session runs on the agent's own model, Opus.
 
 Next: [Route work through `/pstack-cc:poteto-mode`](./02-poteto-mode.md).

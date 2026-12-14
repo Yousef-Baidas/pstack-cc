@@ -1,0 +1,345 @@
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+// WORKTREE_AUDIT runs the same tests against another copy of the script.
+const SCRIPT = process.env["WORKTREE_AUDIT"] ?? join(import.meta.dir, "worktree-audit.sh");
+const UNKNOWN = "unknown, check by hand";
+const ODD = 'a\\b"c';
+
+let root: string;
+let repo: string;
+let bin: string;
+let projects: string;
+
+beforeEach(() => {
+  root = realpathSync(mkdtempSync(join(tmpdir(), "worktree-audit-")));
+  repo = join(root, "repo");
+  bin = join(root, "bin");
+  projects = join(root, "claude", "projects");
+  mkdirSync(repo);
+  mkdirSync(bin);
+  mkdirSync(projects, { recursive: true });
+  fakeTool("gh", "echo '[]'");
+  git(repo, "init", "-q", "-b", "main");
+  git(repo, "commit", "-q", "--allow-empty", "-m", "first");
+  // gh is only asked in a repo with a remote.
+  git(repo, "remote", "add", "origin", join(root, "missing.git"));
+});
+
+afterEach(() => {
+  spawnSync("chmod", ["-R", "u+rwx", root]);
+  rmSync(root, { recursive: true, force: true });
+});
+
+function environment(path = bin + ":" + process.env["PATH"]): Record<string, string> {
+  return {
+    PATH: path,
+    HOME: root,
+    CLAUDE_CONFIG_DIR: join(root, "claude"),
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "t",
+    GIT_AUTHOR_EMAIL: "t@example.com",
+    GIT_COMMITTER_NAME: "t",
+    GIT_COMMITTER_EMAIL: "t@example.com",
+    LC_ALL: "C.UTF-8",
+  };
+}
+
+function git(cwd: string, ...args: string[]): void {
+  const run = spawnSync("git", args, { cwd, env: environment(), encoding: "utf8" });
+  if (run.status !== 0) throw new Error("git " + args.join(" ") + ": " + run.stderr);
+}
+
+function fakeTool(name: string, body: string): void {
+  writeFileSync(join(bin, name), "#!/bin/sh\n" + body + "\n");
+  chmodSync(join(bin, name), 0o755);
+}
+
+// A PATH holding every tool the script calls except one.
+function pathWithout(missing: string): string {
+  const only = join(root, "only");
+  mkdirSync(only);
+  const tools = ["bash", "cut", "date", "du", "env", "find", "git", "grep", "head", "jq", "mktemp", "rg", "rm", "sed", "sort", "stat", "touch", "xargs"];
+  for (const tool of tools.filter((name) => name !== missing)) {
+    const found = Bun.which(tool);
+    if (found === null) throw new Error("the tests need " + tool);
+    symlinkSync(found, join(only, tool));
+  }
+  if (missing !== "gh") symlinkSync(join(bin, "gh"), join(only, "gh"));
+  return only;
+}
+
+/** A worktree whose branch is already merged into main. */
+function addWorktree(name: string, branch = "topic"): string {
+  const path = join(root, name);
+  git(repo, "worktree", "add", "-q", "-b", branch, path);
+  return path;
+}
+
+function folderOf(cwd: string): string {
+  return join(projects, cwd.replace(/[^A-Za-z0-9]/g, "-"));
+}
+
+function writeChat(folder: string, text: string, ageDays: number, name = "chat.jsonl"): string {
+  const path = join(folder, name);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+  const when = new Date(Date.now() - ageDays * 86_400_000);
+  utimesSync(path, when, when);
+  return path;
+}
+
+function line(cwd: string): string {
+  return JSON.stringify({ type: "user", cwd }) + "\n";
+}
+
+function day(ageDays: number): string {
+  const when = new Date(Date.now() - ageDays * 86_400_000);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return when.getFullYear() + "-" + pad(when.getMonth() + 1) + "-" + pad(when.getDate());
+}
+
+type Row = { merged: string; dirty: string; pr: string; lastChat: string; bucket: string; worktree: string };
+
+function audit(env = environment()): { status: number | null; stderr: string; rows: Row[] } {
+  const run = spawnSync(SCRIPT, ["-b", "main", repo], { env, encoding: "utf8" });
+  const rows = run.stdout.split("\n").slice(2).filter(Boolean).map((text) => {
+    const [, , merged = "", dirty = "", , pr = "", lastChat = "", bucket = "", worktree = "", ...rest] = text.split("\t");
+    if (rest.length > 0) throw new Error("too many columns: " + text);
+    return { merged, dirty, pr, lastChat, bucket, worktree };
+  });
+  return { status: run.status, stderr: run.stderr, rows };
+}
+
+function bucket(env?: Record<string, string>): string | undefined {
+  const { rows } = audit(env);
+  expect(rows).toHaveLength(1);
+  return rows[0]?.bucket;
+}
+
+describe("a path with a backslash and a double quote", () => {
+  it("finds a recent chat", () => {
+    const worktree = addWorktree(ODD);
+    writeChat(folderOf(worktree), line(worktree), 0);
+    expect(audit().rows).toMatchObject([{ bucket: "verify-recent-chat", lastChat: day(0), worktree }]);
+  });
+
+  it("is safe with the date of an old chat", () => {
+    const worktree = addWorktree(ODD);
+    writeChat(folderOf(repo), line(repo) + line(worktree + "/src"), 30);
+    expect(audit().rows).toMatchObject([{ bucket: "safe", merged: "YES", lastChat: day(30), worktree }]);
+  });
+});
+
+describe("readable input", () => {
+  it("keeps a merged worktree with an old chat safe", () => {
+    const worktree = addWorktree("plain");
+    writeChat(folderOf(worktree), line(worktree), 30);
+    const { rows, stderr } = audit();
+    expect(rows).toMatchObject([{ bucket: "safe", dirty: "clean", pr: "-", lastChat: day(30), worktree }]);
+    expect(stderr).toBe("");
+  });
+
+  it("is safe when no chat was started there", () => {
+    addWorktree("plain");
+    expect(audit().rows).toMatchObject([{ bucket: "safe", lastChat: "-" }]);
+  });
+
+  it("reads a path with a space", () => {
+    const worktree = addWorktree("two words");
+    writeChat(folderOf(worktree), line(worktree), 0);
+    expect(audit().rows).toMatchObject([{ bucket: "verify-recent-chat", worktree }]);
+  });
+
+  it("finds the folder of a path with an emoji", () => {
+    const worktree = addWorktree("café-🚀");
+    writeChat(folderOf(worktree), line(worktree), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it("does not match glint-482-r37 for glint-482", () => {
+    const worktree = addWorktree("glint-482");
+    writeChat(folderOf(repo), line(worktree + "-r37"), 0);
+    expect(audit().rows).toMatchObject([{ bucket: "safe", lastChat: "-" }]);
+  });
+
+  it("holds uncommitted work and open PRs when a transcript cannot be parsed", () => {
+    writeChat(folderOf(repo), "not json\n", 30);
+    const worktree = addWorktree("plain");
+    fakeTool("gh", `echo '[{"number":8,"state":"MERGED","headRefName":"topic"},{"number":7,"state":"OPEN","headRefName":"topic"}]'`);
+    expect(audit().rows).toMatchObject([{ bucket: "hold-open-pr", pr: "#7/open" }]);
+    writeFileSync(join(worktree, "file"), "");
+    git(worktree, "add", "file");
+    expect(bucket()).toBe("hold-wip");
+  });
+
+  it("finds the open PR of a branch that shares its name with a tag", () => {
+    addWorktree("plain");
+    git(repo, "tag", "topic");
+    fakeTool("gh", `echo '[{"number":7,"state":"OPEN","headRefName":"topic"}]'`);
+    expect(bucket()).toBe("hold-open-pr");
+  });
+});
+
+describe("transcripts that cannot be read", () => {
+  const broken: [string, string][] = [
+    ["plain text", "not json\n"],
+    ["a line cut in the middle", line("/x") + '{"cwd":"/x'],
+    ["a line that is not an object", '"text"\n'],
+    ["an empty file", ""],
+  ];
+  it.each(broken)("is unknown for %s", (_, text) => {
+    const worktree = addWorktree("plain");
+    const chat = writeChat(folderOf(worktree), text, 30, "session/subagents/agent-1.jsonl");
+    const { rows, stderr } = audit();
+    expect(rows).toMatchObject([{ bucket: UNKNOWN }]);
+    expect(stderr).toContain(chat);
+  });
+
+  it("still reports a recent chat in a broken transcript", () => {
+    const worktree = addWorktree("plain");
+    writeChat(folderOf(worktree), line(worktree) + "{", 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it("is unknown for every worktree, with one warning, when the main folder has a broken one", () => {
+    addWorktree("one", "one");
+    addWorktree("two", "two");
+    const chat = writeChat(folderOf(repo), "not json\n", 30);
+    const { rows, stderr } = audit();
+    expect(rows.map((row) => row.bucket)).toEqual([UNKNOWN, UNKNOWN]);
+    expect(stderr.split(chat)).toHaveLength(2);
+  });
+
+  it("is unknown for a broken link", () => {
+    const folder = folderOf(addWorktree("plain"));
+    mkdirSync(folder);
+    symlinkSync(join(root, "gone"), join(folder, "chat.jsonl"));
+    expect(bucket()).toBe(UNKNOWN);
+  });
+
+  it("is unknown without a projects folder", () => {
+    addWorktree("plain");
+    rmSync(projects, { recursive: true });
+    expect(bucket()).toBe(UNKNOWN);
+  });
+
+  it.skipIf(process.getuid?.() === 0)("is unknown without permission", () => {
+    const worktree = addWorktree("plain");
+    const chat = writeChat(folderOf(worktree), line(worktree), 30);
+    for (const path of [chat, folderOf(worktree), projects]) {
+      chmodSync(path, 0o000);
+      expect(bucket()).toBe(UNKNOWN);
+      chmodSync(path, 0o755);
+    }
+    expect(bucket()).toBe("safe");
+  });
+});
+
+describe("a path too long for its folder name", () => {
+  const long = "long-" + "x".repeat(210);
+  const folder = (path: string) => folderOf(path).slice(0, projects.length + 1 + 200) + "-hash";
+
+  it("uses a folder whose sessions ran in the worktree", () => {
+    const worktree = addWorktree(long);
+    writeChat(folder(worktree), line(worktree + "/src"), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+
+  it("skips another project's folder, whatever a nested cwd says", () => {
+    const worktree = addWorktree(long);
+    writeChat(folder(worktree), JSON.stringify({ input: { cwd: worktree } }) + "\n" + line("/other"), 0);
+    expect(audit().rows).toMatchObject([{ bucket: "safe", lastChat: "-" }]);
+  });
+
+  it("is unknown when no transcript says where it ran", () => {
+    const worktree = addWorktree(long);
+    writeChat(folder(worktree), '{"type":"summary"}\n', 30);
+    expect(bucket()).toBe(UNKNOWN);
+  });
+});
+
+describe("missing or failing tools", () => {
+  it.each(["rg", "jq", "gh"])("is unknown without %s", (tool) => {
+    const worktree = addWorktree("plain");
+    writeChat(folderOf(worktree), line(worktree), 30);
+    expect(bucket(environment(pathWithout(tool)))).toBe(UNKNOWN);
+  });
+
+  it.each(["rg", "gh", "stat"])("is unknown when %s fails", (tool) => {
+    const worktree = addWorktree("plain");
+    writeChat(folderOf(worktree), line(worktree), 30);
+    fakeTool(tool, "exit 2");
+    expect(bucket()).toBe(UNKNOWN);
+  });
+
+  it("is unknown when gh cuts its list", () => {
+    addWorktree("plain");
+    const prs = Array.from({ length: 1000 }, (_, number) => ({ number, state: "MERGED", headRefName: "other" }));
+    writeFileSync(join(root, "prs.json"), JSON.stringify(prs));
+    fakeTool("gh", "cat '" + join(root, "prs.json") + "'");
+    expect(bucket()).toBe(UNKNOWN);
+  });
+
+  it.each(["status", "rev-parse --verify --quiet HEAD", "merge-base"])("is unknown when git %s fails in the worktree", (command) => {
+    addWorktree("plain");
+    fakeTool("git", 'case "$*" in *"' + command + '"*) exit 128 ;; esac\nexec ' + Bun.which("git") + ' "$@"');
+    expect(bucket()).toBe(UNKNOWN);
+  });
+
+  it("stops when git has no worktree list -z", () => {
+    addWorktree("plain");
+    fakeTool("git", 'case "$*" in "worktree list"*-z*) exit 129 ;; esac\nexec ' + Bun.which("git") + ' "$@"');
+    const { status, stderr, rows } = audit();
+    expect(status).toBe(1);
+    expect(stderr).toContain("2.36");
+    expect(rows).toEqual([]);
+  });
+});
+
+describe("worktrees git cannot read", () => {
+  it("reads each worktree when GIT_DIR is exported", () => {
+    writeFileSync(join(addWorktree("plain"), "file"), "");
+    git(join(root, "plain"), "add", "file");
+    expect(bucket({ ...environment(), GIT_DIR: join(repo, ".git") })).toBe("hold-wip");
+  });
+
+  it("is unknown when the folder is gone", () => {
+    rmSync(addWorktree("plain"), { recursive: true });
+    expect(bucket()).toBe(UNKNOWN);
+  });
+
+  it("is unknown inside the main worktree without its .git file", () => {
+    const worktree = addWorktree("repo/.claude/worktrees/plain");
+    rmSync(join(worktree, ".git"));
+    expect(audit().rows).toMatchObject([{ bucket: UNKNOWN, dirty: "?" }]);
+  });
+});
+
+it.each([
+  ["a tab", "a\tb", "a\\tb"],
+  ["a newline", "a\nb", "a\\nb"],
+])("escapes a path with %s and marks it unknown", (_, name, shown) => {
+  addWorktree(name);
+  const { rows } = audit();
+  expect(rows).toMatchObject([{ bucket: UNKNOWN }]);
+  expect(rows[0]?.worktree).toContain(shown);
+});
+
+it("is unknown for a path with combining marks", () => {
+  addWorktree("cafe\u{301}");
+  expect(bucket()).toBe(UNKNOWN);
+});

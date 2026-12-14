@@ -4,6 +4,9 @@
 # operated in it. Emits a table sorted by size with a suggested bucket. Never
 # deletes anything; deletion stays a human-gated step in the playbook.
 #
+# BUCKET is "unknown, check by hand" when an input that decides it could not be
+# read. stderr says which. Needs git 2.36 or newer, jq, rg and gh.
+#
 # Usage: worktree-audit.sh [-b|--base <ref>] [repo-path]
 #   repo-path defaults to the current repo.
 #   -b sets the ref the MERGED column checks against (e.g. origin/integration).
@@ -25,10 +28,29 @@ done
 repo="${1:-$(git rev-parse --show-toplevel 2>/dev/null)}"
 [ -z "$repo" ] && { echo "not in a git repo; pass a repo path" >&2; exit 1; }
 cd "$repo" || exit 1
+# An exported GIT_DIR would point every git -C below at the same repo.
+unset $(git rev-parse --local-env-vars)
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "error: not a git repo: $repo" >&2; exit 1; }
 
-# Main worktree is the first entry; everything else is a candidate.
-main_wt=$(git worktree list --porcelain | awk '/^worktree /{print $2; exit}')
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+
+# A path on one line, escaped when it holds a tab, newline or other control character.
+show() { case "$1" in *[[:cntrl:]]*) printf '%q' "$1" ;; *) printf '%s' "$1" ;; esac; }
+# Each cause goes to stderr once.
+touch "$tmp/warned"
+warn() {
+	grep -qxF -e "$1" "$tmp/warned" && return
+	printf '%s\n' "$1" >> "$tmp/warned"
+	printf 'warn: %s\n' "$1" >&2
+}
+
+# Main worktree is the first entry; everything else is a candidate. Without -z a
+# path with a newline cannot be told apart, so there is no fallback.
+git worktree list --porcelain -z > "$tmp/worktrees" 2>/dev/null \
+	|| { echo "error: git worktree list --porcelain -z failed; it needs git 2.36 or newer" >&2; exit 1; }
+IFS= read -r -d '' main_wt < "$tmp/worktrees"
+main_wt=${main_wt#worktree }
 
 if [ -z "$base" ]; then
 	for cand in "$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)" origin/main origin/master; do
@@ -50,105 +72,184 @@ git rev-parse --verify --quiet "$base^{commit}" >/dev/null 2>&1 || { echo "error
 # GNU coreutils (Linux, Homebrew gnubin) reads `stat -f` as file system status
 # and `date -r` as a file, so pick the stat and date flags once.
 if stat -c %Y / >/dev/null 2>&1; then
-	stat_fmt=(-c '%Y %n'); fmt_day() { date -d "@$1" '+%Y-%m-%d'; }
+	stat_fmt=(-L -c %Y); fmt_day() { date -d "@$1" '+%Y-%m-%d'; }
 else
-	stat_fmt=(-f '%m %N'); fmt_day() { date -r "$1" '+%Y-%m-%d'; }
+	stat_fmt=(-L -f %m); fmt_day() { date -r "$1" '+%Y-%m-%d'; }
 fi
 
 # PR state by branch, fetched once as [{number, state, head}] with a lowercase
-# state. Empty when gh cannot read this repo's PRs.
-prs=$(mktemp)
-if raw=$(gh pr list --author "@me" --state all --limit 1000 \
-	--json number,state,headRefName 2>/dev/null); then
-	printf '%s' "$raw" | jq '[.[] | {number, state: (.state | ascii_downcase), head: .headRefName}]' > "$prs" 2>/dev/null
+# state. prs_complete=no means a branch missing from it may still have a PR: gh
+# failed, or the list was cut at the limit. A repo with no remote has no PRs.
+prs="$tmp/prs"; prs_complete=yes
+if remotes=$(git remote) && [ -z "$remotes" ]; then echo "[]" > "$prs"
+elif ! { gh pr list --author "@me" --state all --limit 1000 --json number,state,headRefName > "$tmp/gh" 2>/dev/null \
+	&& jq -e '[.[] | {number, state: (.state | ascii_downcase), head: .headRefName}]' "$tmp/gh" > "$prs" 2>/dev/null; }; then
+	echo "[]" > "$prs"; prs_complete=no; warn "could not read PRs (needs gh, logged in, and jq)"
+elif ! jq -e 'length < 1000' "$prs" >/dev/null; then
+	prs_complete=no; warn "gh returned 1000 PRs, so older ones are missing"
 fi
-[ -s "$prs" ] || echo "[]" > "$prs"
 
 # Transcripts are <projects>/<slug>/**/*.jsonl, where the slug is the absolute
 # path of the directory the session started in, with every character other than a
 # letter or digit turned into -. A slug over 200 characters is cut there and gets
 # - and a hash.
 projects="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
+chats_searchable=yes
+for tool in jq rg; do
+	command -v "$tool" >/dev/null || { warn "$tool is missing, so no transcript was read"; chats_searchable=no; }
+done
+[ -d "$projects" ] && [ -r "$projects" ] && [ -x "$projects" ] \
+	|| { warn "cannot read the transcripts folder $(show "$projects")"; chats_searchable=no; }
 
-# The first directory recorded in a folder's transcripts. Reads no further.
-first_cwd() {
-	find "$1" -type f -name '*.jsonl' -print0 2>/dev/null | while IFS= read -r -d '' f; do
-		cwd=$(grep -m1 -oE '"cwd":"[^"]+"' "$f" 2>/dev/null | head -n 1)
-		[ -n "$cwd" ] && { cwd=${cwd#'"cwd":"'}; printf '%s' "${cwd%'"'}"; break; }
+# Whether a folder's sessions ran in this repo's main worktree or in $2: yes, no,
+# or nothing when no transcript says. Reads up to the first directory recorded.
+ran_in() {
+	find -L "$1" -type f -name '*.jsonl' -print0 2>/dev/null | while IFS= read -r -d '' f; do
+		ran=$(jq -rn --arg m "$main_wt" --arg w "$2" 'first(inputs | objects | .cwd | strings)
+			| if . == $m or . == $w or startswith($m + "/") or startswith($w + "/") then "yes" else "no" end' "$f" 2>/dev/null)
+		[ -n "$ran" ] && { echo "$ran"; break; }
 	done
 }
+
+# Adds a transcript folder to dirs, once. Fails when part of it cannot be read
+# or a transcript is not JSON lines. No folder means no chat started there.
+add_folder() {
+	local dir f ok=0
+	[ -e "$1" ] || [ -L "$1" ] || return 0
+	for dir in ${dirs[@]+"${dirs[@]}"}; do [ "$dir" = "$1" ] && return 0; done
+	[ -d "$1" ] || { warn "not a folder: $(show "$1")"; return 1; }
+	dirs+=("$1")
+	find -L "$1" \( -type f -o -type l \) -name '*.jsonl' -print0 > "$tmp/found" 2>/dev/null \
+		|| { warn "cannot read all of $(show "$1")"; ok=1; }
+	while IFS= read -r -d '' f; do
+		jq -en 'reduce inputs as $l (false; if $l | type == "object" then true else error end)' "$f" >/dev/null 2>&1 \
+			|| { warn "cannot read or parse transcript $(show "$f")"; ok=1; }
+	done < "$tmp/found"
+	return $ok
+}
+
+# Adds the transcript folders of sessions started in $1. Fails when some of them
+# may have been missed.
+add_chats() {
+	local slug dir ok=0
+	# jq replaces bytes that are not UTF-8, and Claude Code may record combining
+	# marks in their composed form. Neither path can be searched for.
+	[ "$(jq -rn --arg p "$1" '$p | select(test("\\p{M}") | not)' 2>/dev/null)" = "$1" ] \
+		|| { warn "cannot search transcripts for the path $(show "$1")"; return 1; }
+	# JavaScript counts a character above U+FFFF as two.
+	slug=$(jq -rn --arg p "$1" '$p | explode | map(if . > 65535 then 45, 45
+		elif (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) then . else 45 end) | implode') || return 1
+	if [ ${#slug} -le 200 ]; then add_folder "$projects/$slug"; return; fi
+	# Other projects can share the first 200 characters, so keep a folder only if
+	# its sessions ran in this repo.
+	for dir in "$projects/${slug:0:200}"-*; do
+		[ -e "$dir" ] || [ -L "$dir" ] || continue
+		case "$(ran_in "$dir" "$1")" in
+		yes) add_folder "$dir" || ok=1 ;;
+		no) ;;
+		*) warn "cannot tell which project $(show "$dir") belongs to"; ok=1 ;;
+		esac
+	done
+	return $ok
+}
+
+dirs=(); chats_readable=$chats_searchable
+if [ "$chats_searchable" = yes ]; then
+	add_chats "$main_wt" || chats_readable=no
+	# These two variables together give the folder a fixed name.
+	if [ -n "${CLAUDE_CONFIG_DIR:-}" ] && [ -n "${CLAUDE_CODE_PROJECT_DIR_NAME:-}" ]; then
+		add_folder "$projects/$CLAUDE_CODE_PROJECT_DIR_NAME" || chats_readable=no
+	fi
+fi
+main_dirs=(${dirs[@]+"${dirs[@]}"})
 
 now=$(date +%s)
 
 echo "# base: $base"
 printf "SIZE\tAGE\tMERGED\tDIRTY\tREMOTE\tPR\tLAST_CHAT\tBUCKET\tWORKTREE\n"
 
-git worktree list --porcelain | awk '/^worktree /{print $2}' | while read -r wt; do
+while IFS= read -r -d '' wt; do
+	case "$wt" in "worktree "*) wt=${wt#worktree } ;; *) continue ;; esac
 	[ "$wt" = "$main_wt" ] && continue
+	name=$(show "$wt")
+	# Set to no when an input that decides the bucket could not be read.
+	known=$chats_readable
+	[ "$name" = "$wt" ] || { warn "path does not fit on one row: $name"; known=no; }
 
-	size=$(du -sh "$wt" 2>/dev/null | awk '{print $1}')
-	head=$(git -C "$wt" rev-parse HEAD 2>/dev/null)
-	head_ts=$(git -C "$wt" log -1 --format='%ct' HEAD 2>/dev/null || echo 0)
+	size=$(du -sh "$wt" 2>/dev/null | head -n 1 | cut -f1)
+	# In a worktree that lost its .git file, git answers for the repo around it.
+	top=$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)
+	head=$(git -C "$wt" rev-parse --verify --quiet HEAD 2>/dev/null)
+	if [ -z "$head" ] || ! [ "$top" -ef "$wt" ]; then
+		warn "git cannot read the worktree $name"; known=no; head=""
+	fi
+	head_ts=$(git -C "$wt" log -1 --format='%ct' "$head" 2>/dev/null || echo 0)
 	age=$([ "$head_ts" -gt 0 ] 2>/dev/null && echo "$(( (now - head_ts) / 86400 ))d" || echo "?")
 
 	# Squash-merged branches are not ancestors of the base, so PR state is the
 	# real signal; merge-base only catches fast-forward/rebase merges.
-	git merge-base --is-ancestor "$head" "$base" 2>/dev/null && merged=YES || merged=no
+	merged="?"
+	if [ -n "$head" ]; then
+		git merge-base --is-ancestor "$head" "$base" 2>/dev/null
+		case $? in 0) merged=YES ;; 1) merged=no ;;
+		*) known=no; warn "cannot check whether $name is merged" ;; esac
+	fi
 
 	# Distinguish real WIP (tracked edits) from disposable untracked scratch.
-	porcelain=$(git -C "$wt" status --porcelain 2>/dev/null)
-	if [ -z "$porcelain" ]; then dirty=clean
+	if [ -z "$head" ]; then dirty="?"
+	elif ! porcelain=$(git -C "$wt" status --porcelain 2>/dev/null); then
+		dirty="?"; known=no; warn "cannot read git status in $name"
+	elif [ -z "$porcelain" ]; then dirty=clean
 	elif printf '%s\n' "$porcelain" | grep -qv '^??'; then
 		dirty="wip:$(printf '%s\n' "$porcelain" | grep -cv '^??')"
 	else dirty="scratch:$(printf '%s\n' "$porcelain" | grep -c '^??')"; fi
 
-	branch=$(git -C "$wt" symbolic-ref --quiet --short HEAD 2>/dev/null || echo "")
-	if [ -z "$branch" ]; then remote=detached
+	# The full ref, since --short adds heads/ when a tag has the same name.
+	branch=$(git -C "$wt" symbolic-ref --quiet HEAD 2>/dev/null); branch=${branch#refs/heads/}
+	if [ -z "$head" ]; then branch=""; remote="?"
+	elif [ -z "$branch" ]; then remote=detached
 	elif git -C "$wt" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
 		[ "$(git -C "$wt" rev-parse "origin/$branch" 2>/dev/null)" = "$head" ] \
 			&& remote=pushed \
 			|| remote="ahead$(git -C "$wt" rev-list --count "origin/$branch..HEAD" 2>/dev/null)"
 	else remote=no-remote; fi
 
-	pr=$([ -n "$branch" ] && jq -r --arg b "$branch" \
-		'.[] | select(.head==$b) | "#\(.number)/\(.state)"' "$prs" 2>/dev/null | head -1)
-	[ -z "$pr" ] && pr="-"
+	# An open PR wins over a newer closed one from the same branch.
+	pr="-"
+	if [ -n "$branch" ]; then
+		pr=$(jq -r --arg b "$branch" 'map(select(.head == $b)) | (map(select(.state == "open")) + .)[0]
+			| if . then "#\(.number)/\(.state)" else "-" end' "$prs" 2>/dev/null)
+		if [ -z "$pr" ] || [ "$pr$prs_complete" = "-no" ]; then pr="?"; known=no; fi
+	fi
 
 	# Most recent chat whose transcript operated in this worktree, started either
 	# in the main worktree or in this one. Match path followed by "/" or a quote
 	# so glint-482 does not match glint-482-r37.
-	last="-"; last_ts=0; transcripts=()
-	for path in "$main_wt" "$wt"; do
-		slug=$(printf '%s' "$path" | sed 's/[^A-Za-z0-9]/-/g')
-		if [ ${#slug} -le 200 ]; then
-			[ -d "$projects/$slug" ] && transcripts+=("$projects/$slug")
-			continue
+	last="-"; last_ts=0; dirs=(${main_dirs[@]+"${main_dirs[@]}"})
+	if [ "$chats_searchable" = yes ]; then add_chats "$wt" || known=no; fi
+	if [ ${#dirs[@]} -gt 0 ]; then
+		# The path as JSON writes it, without the quotes around it.
+		json=$(jq -cn --arg p "$wt" '$p'); json=${json%'"'}; json=${json#'"'}
+		rg -l0F --no-config --no-ignore --hidden -aL -g '*.jsonl' -e "$json/" -e "$json\"" -- "${dirs[@]}" > "$tmp/hits" 2>/dev/null
+		[ $? -le 1 ] || { warn "rg could not search every transcript"; known=no; }
+		if [ -s "$tmp/hits" ]; then
+			xargs -0 stat "${stat_fmt[@]}" < "$tmp/hits" > "$tmp/times" 2>/dev/null \
+				|| { warn "cannot read the date of a transcript"; known=no; }
+			last_ts=$(sort -rn "$tmp/times" | head -n 1); last_ts=${last_ts:-0}
+			last=$(fmt_day "$last_ts" 2>/dev/null)
 		fi
-		# Other projects can share the first 200 characters, so keep a folder
-		# only if its sessions ran in this repo.
-		for dir in "$projects/${slug:0:200}"-*; do
-			[ -d "$dir" ] || continue
-			case "$(first_cwd "$dir")/" in "$main_wt"/*|"$wt"/*) transcripts+=("$dir") ;; esac
-		done
-	done
-	if [ ${#transcripts[@]} -gt 0 ]; then
-		f=$(rg -l0F --no-ignore -g '*.jsonl' -e "${wt}/" -e "${wt}\"" -- "${transcripts[@]}" 2>/dev/null \
-			| xargs -0 stat "${stat_fmt[@]}" 2>/dev/null | sort -rn | head -1)
-		if [ -n "$f" ]; then last_ts=$(echo "$f" | awk '{print $1}')
-			last=$(fmt_day "$last_ts" 2>/dev/null); fi
 	fi
 	recent=$([ "$last_ts" -gt 0 ] 2>/dev/null && [ $(( (now - last_ts) / 86400 )) -le 4 ] && echo yes || echo no)
 
 	case "$dirty" in wip:*) bucket=hold-wip ;; *)
 		case "$pr" in */open) bucket=hold-open-pr ;; *)
 			if [ "$recent" = yes ]; then bucket=verify-recent-chat
+			elif [ "$known" = no ]; then bucket="unknown, check by hand"
 			elif [ "$merged" = YES ] || [ "$pr" != "-" ]; then bucket=safe
 			else bucket=review; fi ;;
 		esac ;;
 	esac
 
 	printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
-		"$size" "$age" "$merged" "$dirty" "$remote" "$pr" "$last" "$bucket" "$wt"
-done | sort -t$'\t' -k1,1 -rh
-
-rm -f "$prs"
+		"${size:-?}" "$age" "$merged" "$dirty" "$remote" "$pr" "$last" "$bucket" "$name"
+done < "$tmp/worktrees" | sort -t$'\t' -k1,1 -rh

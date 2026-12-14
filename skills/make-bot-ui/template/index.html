@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review queue</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+  body { max-width: 36rem; margin: 2rem auto; padding: 0 1rem; }
+  button, input { font: inherit; min-height: 2.75rem; padding: 0 1rem; }
+  input { box-sizing: border-box; width: 100%; margin-bottom: .5rem; }
+  #status { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+
+<h1>Review queue</h1>
+
+<h2>Item 12</h2>
+<button data-click='{"action":"decide","item":"12","verdict":"approve"}'>Approve</button>
+<button data-click='{"action":"decide","item":"12","verdict":"reject"}'>Reject</button>
+
+<form data-action="note">
+  <input type="hidden" name="item" value="12">
+  <p><label>Note <input name="text" maxlength="200" required></label></p>
+  <button>Save note</button>
+</form>
+
+<p id="status" role="status"></p>
+
+<script>
+  const status = document.querySelector("#status");
+  let timer;
+
+  // Show text with textContent only: the bot's reply can quote what someone typed.
+  async function refresh() {
+    clearTimeout(timer);
+    try {
+      const { running, waiting, failed, last } = await (await fetch("/status")).json();
+      const lines = [];
+      if (running) lines.push(waiting ? `Working, ${waiting} waiting` : "Working");
+      else if (last) lines.push((last.ok ? "Done: " : "Failed: ") + (last.text || last.action));
+      if (!running && last?.denied.length) lines.push("Not allowed to use: " + last.denied.join(", "));
+      if (failed) lines.push("Failed clicks on record: " + failed);
+      if (status.textContent !== lines.join("\n")) status.textContent = lines.join("\n");
+      if (running || waiting) timer = setTimeout(refresh, 2000);
+    } catch {
+      status.textContent = "The server is not answering.";
+    }
+  }
+
+  async function send(click) {
+    try {
+      const response = await fetch("/click", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(click),
+      });
+      if (!response.ok) {
+        clearTimeout(timer);
+        status.textContent = "Not sent: " + (await response.json()).error;
+        return false;
+      }
+    } catch {
+      status.textContent = "Not sent: the server is not answering.";
+      return false;
+    }
+    await refresh();
+    return true;
+  }
+
+  for (const button of document.querySelectorAll("[data-click]")) {
+    button.addEventListener("click", () => send(JSON.parse(button.dataset.click)));
+  }
+  for (const form of document.querySelectorAll("form[data-action]")) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (await send({ action: form.dataset.action, ...Object.fromEntries(new FormData(form)) })) form.reset();
+    });
+  }
+  refresh();
+</script>
+</html>

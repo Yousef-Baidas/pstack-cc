@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Bundled skills live at `../<name>/SKILL.md` from this file. When a step names a skill, run it by reading that `SKILL.md` and following it, because the `Skill` tool refuses most of them.
 
-The todo list is the session's Task tools (`TaskCreate`, `TaskUpdate`, `TaskList`) or `TodoWrite` when it has them. Otherwise keep the list in your reply and update it at each phase.
+The todo list is `TaskCreate`, `TaskUpdate` and `TaskList`, or `TodoWrite`, when the session has them. Otherwise keep the list in your reply and update it at each phase.
 
 ## Non-negotiables
 
@@ -87,7 +87,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 **Defaults for every `Agent` call.** An agent type that can write, file pointers not inlined context, and an explicit `model` and `effort` per role, background sessions included. A read-only job uses `subagent_type: "Explore"`, its brief says not to edit files, and you check `git status` afterwards.
 
-**Models per role.** `/pstack-cc:setup-pstack` writes `~/.claude/rules/pstack-models.md`, whose per-role lines override the defaults below and the role models in the routed skills (`arena`, `swarm`, `interrogate`). Claude Code loads that file into every new session. If its lines are not in your context, read it. A role with no line keeps its default. `opus medium` means `model: "opus"` and `effort: "medium"`. A line of `inherit` runs the role on the parent model, so omit `model` and `effort` and spawn `general-purpose`, because `poteto-agent` defaults to `opus medium`. That stand-in also gets this file's absolute path to read in full and, when it writes code, `isolation: "worktree"`. If the file has no `# pstack-cc defaults: 1` line, upstream pstack wrote it. Use the defaults below instead of its lines, and tell the user once per session to run `/pstack-cc:setup-pstack`.
+**Models per role.** `/pstack-cc:setup-pstack` writes `~/.claude/rules/pstack-models.md`, whose per-role lines override the defaults below and the role models in the routed skills (`arena`, `swarm`, `interrogate`). Claude Code loads that file into every new session. If its lines are not in your context, read it. A role with no line keeps its default. `opus medium` means `model: "opus"` and `effort: "medium"`. A line of `inherit` runs the role on the parent model, so omit `model` and `effort` and spawn `general-purpose`, because `poteto-agent` defaults to `opus medium`. That stand-in also gets this file's absolute path to read in full and, when it writes code, `isolation: "worktree"`. If the file has no `# pstack-cc defaults: 1` line, upstream pstack wrote it. The defaults below replace all its lines, in the routed skills too, so ignore the file wherever a skill reads a role line from it. Tell the user once per session to run `/pstack-cc:setup-pstack`.
 
 | Work | Role line | Default |
 | --- | --- | --- |
@@ -106,7 +106,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt in a fresh context on a model other than the author's.
 
-**Isolated delegates.** `poteto-agent` runs in its own worktree, as does any call with `isolation: "worktree"`. That worktree starts from the remote's default branch and has none of your uncommitted changes. So commit what the delegate needs, and name the branch or commit to check out in its brief. Ask for its branch and commit hashes back. You bring the result back: review that diff, then merge or cherry-pick it onto your branch.
+**Isolated delegates.** `poteto-agent` runs in its own worktree, as does any call with `isolation: "worktree"`. By default that worktree starts from the remote's default branch (the `worktree.baseRef` setting can change that), and it has none of your uncommitted changes. So commit what the delegate needs, and name the branch or commit to check out in its brief. Ask for its branch and commit hashes back. You bring the result back: review that diff, then merge or cherry-pick it onto your branch.
 
 **Fresh subagents by default.** Give a fix round, a follow-up, a retry, or the next queue item to a fresh subagent with the original brief, every later directive, and the prior agent's report and branch. Resume an existing subagent, with `SendMessage` to its id, only when the work needs state that lives in it and is costly to move: its checkout, its uncommitted changes, or a process it still runs.
 

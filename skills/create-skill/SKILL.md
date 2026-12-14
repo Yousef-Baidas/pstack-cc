@@ -28,7 +28,7 @@ When editing, read the whole skill first, with the files it links and the skills
 
 Default to the repo. Put the skill's folder directly under `skills/`. Claude Code does not load one inside a category folder, such as `.claude/skills/<category>/<name>/`.
 
-Check that the name is free. A personal skill hides a project skill with the same name, and either one replaces a bundled skill.
+Check that the name is free. A personal skill hides a project skill with the same name.
 
 Never edit a copy under `~/.claude/plugins/cache/`. Edit the plugin's source, or copy the skill to one of the first two paths and edit that.
 
@@ -71,13 +71,14 @@ claude plugin validate --strict .claude/skills
 
 `--strict` also fails on a missing frontmatter block or description. It covers every skill in the folder, so report a fault in someone else's skill and leave it alone.
 
-The command passes a wrong `name`, a dead link, and a skill in a category folder, and outside a plugin it does not list what it read. Check those yourself:
+The command passes a wrong `name`, a dead link, and a skill in a category folder, and outside a plugin it does not list what it read. Check those yourself, with `skill` set to the folder you chose in step 2 (`$HOME` for `~`):
 
 ```bash
-skill=.claude/skills/<name>
+skill=".claude/skills/<name>"
 ls "$skill/SKILL.md"
 grep -x "name: ${skill##*/}" "$skill/SKILL.md" || echo "name does not match the folder"
-grep -oE '\]\([^):#]+[)#]' "$skill/SKILL.md" | sed 's/^](//; s/[)#]$//' |
+sed '/^ *```/,/^ *```/d; s/`[^`]*`//g' "$skill/SKILL.md" |
+  grep -oE '\]\([^):#]+[)#]' | sed 's/^](//; s/[)#]$//' |
   while read -r f; do [ -e "$skill/$f" ] || echo "missing: $f"; done
 ```
 

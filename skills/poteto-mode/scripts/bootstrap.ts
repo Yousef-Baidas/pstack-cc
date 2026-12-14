@@ -1,5 +1,14 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const scriptsDirectory = import.meta.dir;
@@ -22,6 +31,36 @@ function currentInstallKey(): string {
     .digest("hex");
 }
 
+/**
+ * Installs in a temporary folder. When this plugin sits inside a project whose package.json lists
+ * it as a workspace, `bun install` here would run that project's scripts and use its overrides.
+ */
+function install(): void {
+  const temporary = mkdtempSync(join(tmpdir(), "poteto-mode-tools-"));
+  try {
+    for (const name of ["package.json", "bun.lock"])
+      copyFileSync(join(scriptsDirectory, name), join(temporary, name));
+    const result = Bun.spawnSync(
+      [process.execPath, "install", "--frozen-lockfile"],
+      { cwd: temporary }
+    );
+    if (result.exitCode !== 0) {
+      process.stdout.write(result.stdout);
+      process.stderr.write(result.stderr);
+      throw new Error(
+        `bun install --frozen-lockfile exited with status ${result.exitCode}`
+      );
+    }
+    rmSync(nodeModulesDirectory, { recursive: true, force: true });
+    cpSync(join(temporary, "node_modules"), nodeModulesDirectory, {
+      recursive: true,
+      verbatimSymlinks: true,
+    });
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
 export function ensureDependenciesInstalled(): void {
   const installKey = currentInstallKey();
   if (
@@ -32,17 +71,7 @@ export function ensureDependenciesInstalled(): void {
     return;
   }
 
-  const result = Bun.spawnSync(
-    [process.execPath, "install", "--frozen-lockfile"],
-    { cwd: scriptsDirectory }
-  );
-  if (result.exitCode !== 0) {
-    process.stdout.write(result.stdout);
-    process.stderr.write(result.stderr);
-    throw new Error(
-      `bun install --frozen-lockfile exited with status ${result.exitCode}`
-    );
-  }
+  install();
   if (!existsSync(commanderPackagePath)) {
     throw new Error(
       "bun install --frozen-lockfile completed without installing commander"
@@ -51,12 +80,21 @@ export function ensureDependenciesInstalled(): void {
 
   writeFileSync(installKeyPath, `${installKey}\n`);
 
-  const restarted = Bun.spawnSync([process.execPath, ...process.argv.slice(1)], {
-    cwd: process.cwd(),
-    env: process.env,
-    stdin: "inherit",
-    stdout: "inherit",
-    stderr: "inherit",
-  });
+  // Start again as the watch-pr wrapper does, so no file in a project decides what runs.
+  const restarted = Bun.spawnSync(
+    [
+      process.execPath,
+      "--no-env-file",
+      "--config=/dev/null",
+      ...process.argv.slice(1),
+    ],
+    {
+      cwd: scriptsDirectory,
+      env: process.env,
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+    }
+  );
   process.exit(restarted.exitCode ?? 1);
 }

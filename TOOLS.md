@@ -4,7 +4,7 @@ The free tools pstack-cc uses, what needs each one, and its license. **Apart fro
 
 Four places install something, or tell the agent to, so know about them first:
 
-- `skills/poteto-mode/scripts/bootstrap.ts` runs `bun install --frozen-lockfile` inside its own folder on the first `watch-pr` run, and again whenever `package.json` or `bun.lock` changes.
+- `skills/poteto-mode/scripts/bootstrap.ts` runs `bun install --frozen-lockfile` in a temporary folder and copies the packages into its own folder on the first `watch-pr` run, and again whenever `package.json` or `bun.lock` changes.
 - `skills/statechart/scripts/run.ts` and `lean/run.ts` ask mise to install TLC, Java or Lean when they can't find them.
 - `skills/statechart/references/render.md` tells the agent to install `pele@1.9.0` from npm, once, outside the repo.
 - The `statechart` render tests run `npm install` into `~/.cache/statechart`.

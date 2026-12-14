@@ -98,12 +98,12 @@ Any Slack MCP server works if it can read a channel's history, read a thread, an
 claude mcp add --transport http --scope project --client-id <client id> --callback-port <port> slack https://mcp.slack.com/mcp
 ```
 
-Project scope matters. It writes `.mcp.json`, which a wake loads. Servers you added for yourself are not loaded, and `disableClaudeAiConnectors` in both settings files keeps claude.ai connectors such as mail and calendar out. Then the user opens `claude` in the repository, approves the server, and signs in from `/mcp` or with `claude mcp login slack`. The token stays with Claude Code. A server started from a command takes its token from the environment, so write `${NAME}` in `.mcp.json`, never the value, and remember that a background session gets only `PATH` from the shell. Such a server also runs outside the sandbox, in the reproduce role's worktree, where a pull request's files may be checked out. Prefer a hosted server. Otherwise its command must read no configuration from the current folder: `bun` needs `--no-env-file --config=/dev/null`, and `npx` or `uvx` should be replaced by the installed program's absolute path.
+Project scope matters. It writes `.mcp.json`, which a wake loads. Servers you added for yourself are not loaded, and `disableClaudeAiConnectors` in both settings files keeps claude.ai connectors such as mail and calendar out. Then the user opens `claude` in the repository, approves the server, and signs in from `/mcp` or with `claude mcp login slack`. The token stays with Claude Code. A server started from a command takes its token from the environment, so write `${NAME}` in `.mcp.json`, never the value, and remember that a background session gets only `PATH` from the shell. Such a server also runs outside the sandbox, in the reproduce role's worktree, where a pull request's files may be checked out. Prefer a hosted server. Otherwise its command must read no configuration from the current folder: `bun` needs `--cwd=/ --no-env-file --config=/dev/null` and an absolute script path, and `npx` or `uvx` should be replaced by the installed program's absolute path.
 
 Read the tool names from the server. Do not guess them. Print the ones a wake really gets:
 
 ```bash
-claude -p --model haiku --setting-sources project --settings '{"enabledMcpjsonServers":["slack"],"disableClaudeAiConnectors":true}' --permission-mode dontAsk --output-format stream-json --verbose "Reply with OK." < /dev/null | bun --no-env-file --config=/dev/null -e 'for (const line of (await Bun.stdin.text()).trim().split("\n")) { const m = JSON.parse(line); if (m.subtype === "init") console.log(m.mcp_servers, m.tools.filter((t) => t.startsWith("mcp__"))); }'
+claude -p --model haiku --setting-sources project --settings '{"enabledMcpjsonServers":["slack"],"disableClaudeAiConnectors":true}' --permission-mode dontAsk --output-format stream-json --verbose "Reply with OK." < /dev/null | bun --cwd=/ --no-env-file --config=/dev/null -e 'for (const line of (await Bun.stdin.text()).trim().split("\n")) { const m = JSON.parse(line); if (m.subtype === "init") console.log(m.mcp_servers, m.tools.filter((t) => t.startsWith("mcp__"))); }'
 ```
 
 From that list and each tool's description and inputs, fill:
@@ -116,6 +116,12 @@ From that list and each tool's description and inputs, fill:
 If the server cannot reply in a thread, or cannot read a thread's replies with their author IDs, stop. If it cannot read files, triage says which attachments it could not read.
 
 Set up the tracker the same way: a project-scope MCP server, added to `enabledMcpjsonServers` in both settings files, or a command-line tool such as `gh issue`. Write `tracker.md`: one line for each operation in section 6 of `../triage-issue-reports/SKILL.md`, naming the exact tool or command. If one is missing, say so there; triage fails closed for that write.
+
+The reproduce role only reads issues, and its sandbox gives commands no network and no login:
+
+- **GitHub Issues of this repository:** name `scripts/repo ... issue <number>` in `tracker.md` as that role's read command. It is already allowed, runs outside the sandbox, and can only read this repository's issues. Never allow or exclude `gh issue` itself: `--repo` reaches other repositories.
+- **An MCP server:** it runs outside the sandbox. Allow only its read tool.
+- **Another command-line tool:** allow its exact read subcommand and add the same pattern to `sandbox.excludedCommands`. First check that no flag of that subcommand writes, runs a program, or picks another project. If one does, use an MCP server instead.
 
 The reproduce role also needs `gh` signed in with permission to open a pull request, and the configured control skill.
 
@@ -159,16 +165,17 @@ Replace every `{{...}}` in the two settings files and in `start`:
 | `{{STATE_DIRECTORY}}` | `state.directory` |
 | `{{ARTIFACT_DIRECTORY}}` | `control.artifact_directory` |
 | `{{DEFAULT_BRANCH}}` | `repository.default_branch` |
+| `{{REMOTE_URL}}` | what `git remote get-url origin` prints, after checking that it is `repository.url` |
 | `{{SLACK_READ_TOOL}}` | one allow entry for each of `slack.read_tools` |
 | `{{SLACK_POST_TOOL}}` | the tool in `slack.post_tools`, in the allow list and as the hook's matcher |
-| `{{TRACKER_TOOL}}` | one allow entry for each tool or command in `tracker.md`; for reproduce, only reading an issue |
+| `{{TRACKER_TOOL}}` | one allow entry for each tool or command in `tracker.md`; for reproduce, only reading an issue, and no entry at all with `scripts/repo` |
 | `{{SOURCE_CHANNEL_ID}}`, `{{OPERATIONS_CHANNEL_ID}}` | the two channel IDs; with no operations channel, delete `--operations` and its value |
 | `{{CHANNEL_INPUT}}`, `{{THREAD_INPUT}}` | from section 4 |
 | `{{CONTROL_COMMAND}}`, `{{TEST_COMMAND}}` | one `Bash(<command> *)` entry for each command the control skill and the repository's checks run |
 
-The example paths begin with one slash of their own, so `Read(/{{REPO}}/...)` becomes `Read(//home/you/...)`, which is how a rule names an absolute path. When `branch_prefix` is not `benny/`, change it in the `scripts/remote` rule and in `sandbox.excludedCommands` too. When `slack.mcp_server` is not `slack`, change `enabledMcpjsonServers` too. When `slack.operations_edit_tool` is set, allow it in the reproduce file and give it a second hook entry with the same command.
+The example paths begin with one slash of their own, so `Read(/{{REPO}}/...)` becomes `Read(//home/you/...)`, which is how a rule names an absolute path. When `branch_prefix` is not `benny/`, change it in the two `scripts/repo` entries and the `git switch` rule too. When `slack.mcp_server` is not `slack`, change `enabledMcpjsonServers` too. When `slack.operations_edit_tool` is set, allow it in the reproduce file and give it a second hook entry with the same command.
 
-Keep the lists narrow. Never use a bare `Bash`, a whole-server rule such as `mcp__slack__*`, or `bypassPermissions`. Never allow `git push`, `git fetch` with arguments, or `gh pr create`: the reproduce role does all three through `scripts/remote`. A wake loads the project's own `.claude/settings.json` too, so read its `permissions.allow` and hooks with the user, and name anything that would let a wake post, merge or deploy.
+Keep the lists narrow. Never use a bare `Bash`, a whole-server rule such as `mcp__slack__*`, or `bypassPermissions`. Never allow the reproduce role `gh`, `git push` or `git fetch`: it does what it needs of them through `scripts/repo`. A wake loads the project's own `.claude/settings.json` too, so read its `permissions.allow` and hooks with the user, and name anything that would let a wake post, merge or deploy.
 
 Both roles read `../../templates/triage-automation-prompt.md` or `../../templates/reproduce-automation-prompt.md` from the copied pack on every wake. `start` passes the path, so nothing is pasted into a session. Read `../../FOR_AGENTS.md` to check that the finished configuration matches the user's intent.
 
@@ -181,7 +188,7 @@ It runs the app and the tests with its own edits, and can run a pull request's c
 - On Linux it needs `bubblewrap` and `socat`. List them if they are missing; do not install them. `failIfUnavailable` keeps the role from starting without it.
 - Run the setup check in `../reproduce-and-fix-issues/references/control-adapter.md` with the filled settings file, not only in this session. On Linux each command has its own loopback network, so a server started by one command can't be reached from the next. The control skill must start and drive the app in one command.
 - Add a host to `sandbox.network.allowedDomains` or a folder to `sandbox.filesystem.allowWrite` only when the app needs it. A command can send anything it can read to a listed host, so never list `github.com`.
-- Add `~`-paths of other credentials on this machine to `sandbox.credentials.files`.
+- Add `~`-paths of other credentials on this machine to `sandbox.credentials.files`, and variables that hold one to `sandbox.credentials.envVars`. The GitHub tokens are already there.
 - Never put the control or test command in `excludedCommands`. If the app can't run in the sandbox, the role needs its own machine or user. Leave it disabled until it has one.
 
 Also have the user protect the default branch on GitHub, with no bypass for the account benny uses.
@@ -190,8 +197,9 @@ Also have the user protect the default branch on GitHub, with no bypass for the 
 
 1. No `{{` is left in `.claude/benny/`, and no placeholder in `configuration.yaml`.
 2. Both settings files parse as JSON and `configuration.yaml` as YAML.
-3. `state.directory`, `pstack.root`, the channel IDs and the tool names are the same everywhere they appear.
+3. `state.directory`, `control.artifact_directory`, `pstack.root`, the remote URL, the channel IDs and the tool names are the same everywhere they appear.
 4. `.claude/benny/start` with no argument prints its usage.
+5. The `scripts/repo` line from the allow list, with `prs test` in place of its `*`, prints a JSON list when the user agrees to run it. If `gh` rejects the address, the remote uses an SSH alias: use the plain GitHub URL for `{{REMOTE_URL}}`.
 
 ### Get approval
 

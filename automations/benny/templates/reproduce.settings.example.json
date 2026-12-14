@@ -11,18 +11,15 @@
       "{{SLACK_READ_TOOL}}",
       "{{SLACK_POST_TOOL}}",
       "{{TRACKER_TOOL}}",
-      "Bash(gh pr list *)",
-      "Bash(gh pr view *)",
-      "Bash(gh pr diff *)",
       "Read(/{{ARTIFACT_DIRECTORY}}/**)",
       "Edit(/{{ARTIFACT_DIRECTORY}}/**)",
       "Edit(/{{REPO}}/.claude/worktrees/benny-reproduce/**)",
       "Bash({{CONTROL_COMMAND}} *)",
       "Bash({{TEST_COMMAND}} *)",
-      "Bash(git switch *)",
       "Bash(git add *)",
       "Bash(git commit *)",
-      "Bash({{REPO}}/.claude/automations/benny/scripts/remote benny/ {{DEFAULT_BRANCH}} {{ARTIFACT_DIRECTORY}} *)"
+      "Bash(git switch -c benny/*)",
+      "Bash({{REPO}}/.claude/automations/benny/scripts/repo {{REMOTE_URL}} benny/ {{DEFAULT_BRANCH}} {{ARTIFACT_DIRECTORY}} *)"
     ],
     "deny": [
       "WebFetch",
@@ -30,13 +27,9 @@
       "PushNotification",
       "RemoteTrigger",
       "SendMessage",
-      "Bash(gh pr merge *)",
-      "Bash(gh pr ready *)",
-      "Bash(gh workflow *)",
-      "Bash(gh release *)",
       "Edit(.github/**)",
       "Bash(git push *)",
-      "Bash(gh pr create *)"
+      "Bash(gh *)"
     ]
   },
   "sandbox": {
@@ -46,10 +39,7 @@
     "autoAllowBashIfSandboxed": false,
     "excludedCommands": [
       "{{REPO}}/.claude/automations/benny/scripts/report-state {{STATE_DIRECTORY}} *",
-      "{{REPO}}/.claude/automations/benny/scripts/remote benny/ {{DEFAULT_BRANCH}} {{ARTIFACT_DIRECTORY}} *",
-      "gh pr list *",
-      "gh pr view *",
-      "gh pr diff *"
+      "{{REPO}}/.claude/automations/benny/scripts/repo {{REMOTE_URL}} benny/ {{DEFAULT_BRANCH}} {{ARTIFACT_DIRECTORY}} *"
     ],
     "filesystem": {
       "allowWrite": [
@@ -80,6 +70,24 @@
         },
         {
           "path": "~/.claude.json",
+          "mode": "deny"
+        }
+      ],
+      "envVars": [
+        {
+          "name": "GH_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GITHUB_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GH_ENTERPRISE_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GITHUB_ENTERPRISE_TOKEN",
           "mode": "deny"
         }
       ]

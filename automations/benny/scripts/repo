@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# The reproduce role's only way to the git remote, to GitHub, and to another
+# commit in its worktree. It runs outside the sandbox, so it takes nothing on
+# trust that a test run can write.
+#
+# repo <remote url> <branch prefix> <default branch> <artifact dir> <command>
+#   status                  changed files in the worktree
+#   fetch                   update origin's branches
+#   switch <target>         check out a commit, origin/<default branch>, or benny's own branch
+#   prs <text>              search pull requests
+#   pr <number>             read one, and diff <number> its changes
+#   issue <number>          read one issue of this repository
+#   fetch-pr <number>       fetch a pull request that may run here, print its commit
+#   open-pr <root timestamp> <title>
+#
+# open-pr pushes <prefix><root timestamp with its dot as a dash> and takes the
+# text from <artifact dir>/<root timestamp>/pull-request.md.
+set -euo pipefail
+
+usage() { sed -n '6,15s/^# //p' "$0" >&2; exit 2; }
+bad() { echo "repo: $1" >&2; exit 2; }
+number() { [[ $# -eq 1 && $1 =~ ^[1-9][0-9]*$ ]] || usage; }
+
+[[ $# -ge 5 ]] || usage
+url=$1 prefix=$2 default=$3 artifacts=$4 command=$5
+shift 5
+[[ $url != -* ]] || usage
+
+here=$(dirname "$(readlink -f "$0")")
+common=$(cd "$here/../../../.." && pwd -P)/.git
+tree=${common%/.git}/.claude/worktrees/benny-reproduce
+admin=$common/worktrees/benny-reproduce
+[[ -d $common ]] || bad "$common is not a repository; run benny from the main checkout"
+
+# Names the repository outright. Git would otherwise follow a .git file or a
+# commondir that a test run rewrote, and read its config and hooks from there.
+# The remote is an address, so origin's pushurl and uploadpack don't apply.
+for name in "${!GIT_@}" GH_REPO GH_HOST; do unset "$name"; done
+export GIT_DIR=$common GIT_COMMON_DIR=$common
+git=(git -c core.hooksPath=/dev/null -c core.fsmonitor=false)
+tracking=refs/remotes/origin/$default
+
+fetch() { "${git[@]}" fetch --quiet --no-tags --no-write-fetch-head --no-recurse-submodules "$url" "$@"; }
+github() { (cd / && unset GIT_DIR GIT_COMMON_DIR && gh "$1" "$2" --repo "$url" "${@:3}"); }
+in_tree() {
+  [[ -d $admin ]] || bad "no worktree at $tree"
+  # The sandbox leaves this file empty; git reads settings from a full one.
+  [[ ! -s $admin/config.worktree ]] || bad "$admin/config.worktree has settings; a person has to look at them"
+  (cd "$tree" && GIT_DIR=$admin GIT_WORK_TREE=$tree "${git[@]}" "$@")
+}
+
+case $command in
+  status)
+    [[ $# -eq 0 ]] || usage
+    in_tree status --short --branch
+    ;;
+  fetch)
+    [[ $# -eq 0 ]] || usage
+    fetch "+refs/heads/*:refs/remotes/origin/*"
+    ;;
+  switch)
+    [[ $# -eq 1 ]] || usage
+    if [[ $1 == "$prefix"* && ${1#"$prefix"} =~ ^[0-9]+-[0-9]+$ ]]; then target=("$1")
+    elif [[ $1 == "origin/$default" || $1 =~ ^[0-9a-f]{7,64}$ ]]; then target=(--detach "$1")
+    else bad "not a commit, origin/$default or one of benny's branches: $1"
+    fi
+    # What an interrupted run left is kept out of the way, never committed or lost.
+    left=$(in_tree stash create)
+    if [[ -n $left ]]; then
+      "${git[@]}" update-ref "refs/benny/left/$(date +%s)" "$left"
+      in_tree reset --quiet --hard
+      echo "uncommitted changes were saved as $left"
+    fi
+    in_tree switch --quiet --no-recurse-submodules "${target[@]}"
+    in_tree status --short --branch
+    ;;
+  prs)
+    [[ $# -eq 1 ]] || usage
+    github pr list --state all --limit 20 --search="$1" --json number,title,state,url,headRefName,isCrossRepository,mergedAt
+    ;;
+  pr)
+    number "$@"
+    github pr view "$1" --json number,title,body,state,url,author,baseRefName,headRefName,headRefOid,isCrossRepository,mergeCommit,files,comments
+    ;;
+  diff)
+    number "$@"
+    github pr diff "$1"
+    ;;
+  issue)
+    number "$@"
+    github issue view "$1" --json number,title,body,state,url,labels,comments
+    ;;
+  fetch-pr)
+    number "$@"
+    facts=$(github pr view "$1" --json state,isCrossRepository,headRefOid,mergeCommit \
+      --jq '[.state, .isCrossRepository, .headRefOid, (.mergeCommit.oid // "none")] | join(" ")')
+    read -r state cross head merged <<<"$facts"
+    # A merged pull request is already on the default branch, fork or not.
+    if [[ $state == MERGED && $merged =~ ^[0-9a-f]+$ ]]; then
+      fetch "+refs/heads/$default:$tracking"
+      if "${git[@]}" merge-base --is-ancestor "$merged" "$tracking" 2>/dev/null; then
+        echo "$merged"
+        exit 0
+      fi
+    fi
+    [[ $cross == false ]] || bad "pull request $1 is from a fork and not on $default; a person has to run it"
+    [[ $state == OPEN || $state == MERGED ]] || bad "pull request $1 is $state"
+    fetch "+refs/pull/$1/head:refs/benny/pull/$1"
+    got=$("${git[@]}" rev-parse "refs/benny/pull/$1")
+    [[ $got == "$head" ]] || bad "pull request $1 changed while it was fetched; try again"
+    echo "$got"
+    ;;
+  open-pr)
+    [[ $# -eq 2 && $1 =~ ^[0-9]+\.[0-9]+$ && -n $2 && $2 != *$'\n'* ]] || usage
+    branch=$prefix${1/./-}
+    [[ $branch != "$default" ]] || bad "$branch is the default branch"
+    body=$artifacts/$1/pull-request.md
+    [[ -f $body && $(readlink -f "$body") == "$(readlink -f "$artifacts")/$1/pull-request.md" ]] ||
+      bad "no plain file at $body"
+    commit=$("${git[@]}" rev-parse --verify --quiet "refs/heads/$branch^{commit}") || bad "no branch $branch"
+    fetch "+refs/heads/$default:$tracking"
+    changed=$("${git[@]}" diff --no-ext-diff --no-renames --name-only "$tracking...$commit")
+    [[ -n $changed ]] || bad "$branch changes nothing"
+    # Files that configure git, CI, editors, package managers or agents.
+    if config=$(grep -E '(^|/)(\.(claude|github|vscode|idea|husky|devcontainer|cargo|yarn|mvn)/|\.(mcp\.json|git[a-z]+|npmrc|yarnrc(\.yml)?|envrc|env|ripgreprc|bash[a-z_]*|z[a-z]+rc|zprofile|zshenv|profile|pre-commit-config\.yaml)$|(bunfig\.toml|\.?lefthook\.ya?ml)$)' <<<"$changed"); then
+      bad "$branch changes configuration that benny may not: $(tr '\n' ' ' <<<"$config")"
+    fi
+    "${git[@]}" push --no-follow-tags --no-recurse-submodules "$url" "$commit:refs/heads/$branch"
+    github pr create --draft --base "$default" --head "$branch" --title "$2" --body-file "$body"
+    ;;
+  *) usage ;;
+esac

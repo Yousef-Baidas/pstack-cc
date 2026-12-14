@@ -19,15 +19,24 @@ This role has two stages, each with its own claim:
 
 Take one report through repro or fix per wake, a due fix first. Reports that only need closing as `not for repro` don't count. Then do the follow-ups in section 15 and stop.
 
-This session runs in its own worktree, `benny-reproduce`. At the start of each claim, run `git status`. Uncommitted changes are what an interrupted attempt left: commit them on the branch that is checked out, or on a new one under `repository.branch_prefix`, and never discard them. Then fetch, and switch to the revision you need with `git switch --detach`.
+This session runs in its own worktree, `benny-reproduce`. At the start of each claim, fetch and then switch to the revision you need.
 
-The git remote is reached only through `scripts/remote` in this pack, typed as in the allow rule, with one command after the fixed part:
+The git remote, GitHub and other commits are reached only through `scripts/repo` in this pack, typed as in the allow rule, with one command after the fixed part. `gh` itself is refused, also where pstack's skills name it:
 
 ```text
-remote ... fetch                              updates origin's branches
-remote ... fetch-pr <number>                  fetches a pull request and prints the commit to switch to
-remote ... open-pr <root timestamp> "<title>" pushes benny's branch for that report and opens the draft pull request
+repo ... status                             changed files in the worktree
+repo ... fetch                              updates origin's branches
+repo ... switch <target>                    checks out a commit, origin/<default branch>, or one of benny's branches
+repo ... prs "<text>"                       searches pull requests
+repo ... pr <number>                        reads one; diff <number> prints its changes
+repo ... issue <number>                     reads one GitHub issue of this repository
+repo ... fetch-pr <number>                  fetches a pull request that may run here and prints the commit to switch to
+repo ... open-pr <root timestamp> "<title>" pushes benny's branch for that report and opens the draft pull request
 ```
+
+Use `repo ... status`, not `git status`: inside the sandbox, git lists protected files that nobody changed. `repo ... switch` saves uncommitted changes to tracked files as a commit under `refs/benny/left/`, prints it, and cleans the worktree. Note that commit. A takeover may read it, but never merges it into a branch whole.
+
+Commit only files this run meant to change: name each one in `git add`, never `-A`, `.` or `commit -a`, and compare `git diff --cached --name-only` with your list first. `open-pr` refuses a branch that changes configuration such as `.claude/`, `.github/`, `.mcp.json` or `.npmrc`. If the fix needs that, finish as `fix did not land: needs a configuration change`.
 
 ## Hard safety rules
 
@@ -283,7 +292,7 @@ They do not edit, run external writes, post status, or own the fix.
 
 A tightly scoped code edit may be delegated during this phase only to `benny-coder`, which has no Slack tools and no shell. Its prompt must still carry the explicit Slack-write ban. The coordinator reviews the edit and runs or verifies the required tests. If `benny-coder` is not available, keep the edit in the coordinator.
 
-Work on the branch `<repository.branch_prefix><root timestamp with its dot as a dash>`, from the default branch, and note it.
+Work on the branch `<repository.branch_prefix><root timestamp with its dot as a dash>`, from the default branch: `repo ... switch origin/<default branch>`, then `git switch -c <branch>`. Note it.
 
 Confirm the mechanism with runtime evidence. Eliminate competing hypotheses before editing.
 
@@ -318,8 +327,8 @@ Only after before-and-after proof:
 - Review the final diff for unrelated changes and secrets.
 - Run the repository's required checks.
 - Create small ordered commits when the repository workflow allows it.
-- Look for an open pull request from this branch with `gh pr list --head <branch> --state all`. If there is one, use it.
-- Write the pull request text to `pull-request.md` in the report's artifact folder, then run `remote ... open-pr`, which pushes the branch and opens the draft. Note `pr=<url>`. Never merge or deploy from this workflow.
+- Look for an open pull request from this branch with `repo ... prs "head:<branch>"`. If there is one, use it.
+- Write the pull request text to `pull-request.md` in the report's artifact folder, then run `repo ... open-pr`, which pushes the branch and opens the draft. Note `pr=<url>`. Never merge or deploy from this workflow.
 - Link the configured tracker issue using the tracker's supported pull request syntax.
 - Use the configured public URL form, normally `https://github.com/{owner}/{repo}/pull/{number}`.
 - Include the repro steps, root cause, test result, before and after evidence, and blast-radius checks.

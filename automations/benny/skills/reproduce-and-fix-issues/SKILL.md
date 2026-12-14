@@ -19,7 +19,15 @@ This role has two stages, each with its own claim:
 
 Take one report through repro or fix per wake, a due fix first. Reports that only need closing as `not for repro` don't count. Then do the follow-ups in section 15 and stop.
 
-This session runs in its own worktree, `benny-reproduce`. At the start of each claim, run `git status`. Uncommitted changes are what an interrupted attempt left: commit them on the branch that is checked out, or on a new one under `repository.branch_prefix`, and never discard them. Then run `git fetch origin` and switch to the revision you need with `git switch --detach`.
+This session runs in its own worktree, `benny-reproduce`. At the start of each claim, run `git status`. Uncommitted changes are what an interrupted attempt left: commit them on the branch that is checked out, or on a new one under `repository.branch_prefix`, and never discard them. Then fetch, and switch to the revision you need with `git switch --detach`.
+
+The git remote is reached only through `scripts/remote` in this pack, typed as in the allow rule, with one command after the fixed part:
+
+```text
+remote ... fetch                              updates origin's branches
+remote ... fetch-pr <number>                  fetches a pull request and prints the commit to switch to
+remote ... open-pr <root timestamp> "<title>" pushes benny's branch for that report and opens the draft pull request
+```
 
 ## Hard safety rules
 
@@ -311,7 +319,7 @@ Only after before-and-after proof:
 - Run the repository's required checks.
 - Create small ordered commits when the repository workflow allows it.
 - Look for an open pull request from this branch with `gh pr list --head <branch> --state all`. If there is one, use it.
-- Push with `git push origin <branch>` and open a draft pull request with `gh pr create --draft`, that flag first. Note `pr=<url>`. Never merge or deploy from this workflow.
+- Write the pull request text to `pull-request.md` in the report's artifact folder, then run `remote ... open-pr`, which pushes the branch and opens the draft. Note `pr=<url>`. Never merge or deploy from this workflow.
 - Link the configured tracker issue using the tracker's supported pull request syntax.
 - Use the configured public URL form, normally `https://github.com/{owner}/{repo}/pull/{number}`.
 - Include the repro steps, root cause, test result, before and after evidence, and blast-radius checks.
@@ -328,7 +336,7 @@ Finish the `fix` stage as `draft pull request <url>` or `fix did not land: <reas
 Do not wait in this run. At the end of each wake, check the operations threads of reports finished within `budgets.operations_follow_up_minutes`, as "Follow-ups" in `wakes.md` describes.
 
 - Answer a direct question from evidence already gathered.
-- Apply one concrete correction and rerun the repro once when it invalidates the setup.
+- Apply one concrete correction and rerun the repro once when it invalidates the setup. The rerun is this wake's one report. Skip it when the operations thread already shows a rerun.
 - Stay out of human coordination and side chatter.
 - Stop when asked.
 

@@ -62,14 +62,6 @@ the human enters setup by pointing claude code at this file. do not look for or 
 
 1. ask which repository will run the automations.
 2. treat the directory containing this `FOR_AGENTS.md` as the source pack.
-3. merge the entire source pack into `<target-repository>/.claude/automations/benny/`, except `scripts/scripts.test.ts`. keep `scripts/report-state` and `scripts/slack-guard` executable.
-4. preserve every destination-only file. never delete unrelated files or overwrite user-owned configuration, feature maps, or routing maps.
-5. when an existing destination file at a source-managed path differs, review the diff and merge without discarding local edits. if ownership is ambiguous, stop and ask before replacing it.
-6. verify that the copied `FOR_AGENTS.md` and `skills/setup-benny/SKILL.md` exist in the target repository.
-7. read and follow `.claude/automations/benny/skills/setup-benny/SKILL.md` directly from the target repository.
+3. read and follow [`skills/setup-benny/SKILL.md`](./skills/setup-benny/SKILL.md) from the start. its first section copies the pack into the target repository; from then on use the copy there.
 
-do not add `.claude/automations/benny/skills/` to a plugin manifest or expect its files to appear in the slash-skill list.
-
-tell me that `.claude/automations/benny/`, `.claude/agents/benny-*.md`, `.mcp.json` and the secret-free files in `.claude/benny/` must be committed to the default branch before either automation is enabled. do not commit, start, or schedule anything until i explicitly ask.
-
-for existing automations, do not start a second copy. validate the configuration, stop the running session, and start it again with `.claude/benny/start`.
+do not commit, start, or schedule anything until i explicitly ask.

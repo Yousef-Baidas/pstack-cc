@@ -18,7 +18,9 @@ When several artifacts exist, choose the one linked from the source thread or tr
 
 ## Protect the working tree
 
-Use this role's own worktree, `benny-reproduce`. Check out the baseline with `git switch --detach <revision>` and a pull request with `gh pr checkout <number> --detach`. Do not overwrite user changes.
+Use this role's own worktree, `benny-reproduce`. Check out the baseline with `git switch --detach <revision>`. For a pull request, run `remote ... fetch-pr <number>` and switch to the commit it prints.
+
+Running a pull request runs its author's code on this machine. Run one only when it is open or merged in the configured repository and its head is a branch of that repository, not a fork: `gh pr view <number> --json isCrossRepository,state`. Otherwise finish as `inconclusive: fork pull request` and leave it to a person. Do not overwrite user changes.
 
 Record:
 

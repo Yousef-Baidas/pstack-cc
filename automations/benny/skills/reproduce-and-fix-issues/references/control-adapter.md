@@ -138,6 +138,7 @@ The adapter must:
 - Support a fresh or reset state between the two repro attempts.
 - Avoid production changes unless the user explicitly configured a safe test action.
 - Name the shell commands it runs, so setup can allow exactly those.
+- Work in the Bash sandbox from `reproduce.settings.json`. On Linux, start and drive the app in one command: another command can't reach its server.
 - Run without questions: a command that is not allowed is refused, not prompted for.
 
 ## Environment translation

@@ -244,7 +244,7 @@ Finish the report with the outcome `bug`, `performance` or `other` once the verd
 Do not wait in this run. At the end of each wake, check the threads of reports finished as `bug`, `performance` or `other` within `budgets.triage_follow_up_minutes`, as "Follow-ups" in `wakes.md` describes.
 
 - Answer only a direct question to the triage identity.
-- Apply a concrete correction to the tracker issue when safe.
+- Apply a concrete correction to the tracker issue when safe. Read the issue first, and change nothing when it already says so.
 - Never emit a second marker for the same report.
 - Stay out of human coordination and side chatter.
 - Leave a thread alone once someone asks benny to stop.

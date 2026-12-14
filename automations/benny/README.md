@@ -19,7 +19,7 @@ an idle wake still costs a model call every five minutes. raise `wake` in `.clau
 
 ## what you need
 
-- claude code 2.1.295 or later, `git`, `gh` signed in, and [bun](https://bun.sh)
+- claude code 2.1.341 or later, `git`, `gh` signed in, and [bun](https://bun.sh)
 - a slack mcp server that can read channel history, read a thread and reply in a thread
 - an issue tracker claude code can reach, through its own mcp server or a command-line tool such as `gh`
 - for the second role, a control skill that can drive your app. [`control-adapter.md`](./skills/reproduce-and-fix-issues/references/control-adapter.md) says what it must do
@@ -29,18 +29,7 @@ an idle wake still costs a model call every five minutes. raise `wake` in `.clau
 1. open `claude` in the target repository, accept the trust dialog, and point it at [`FOR_AGENTS.md`](./FOR_AGENTS.md).
 2. let setup merge this whole directory into the target at `.claude/automations/benny/`. it must preserve destination-only files and review conflicts instead of overwriting local edits.
 3. connect the slack server when setup asks. setup reads the tool names from the server.
-4. fill in your own configuration with setup. it lives outside the copied pack, in `.claude/benny/`:
-
-| file | from |
-| --- | --- |
-| `configuration.yaml` | [`configuration.example.yaml`](./templates/configuration.example.yaml) |
-| `triage.settings.json` | [`triage.settings.example.json`](./templates/triage.settings.example.json), what a triage wake may do |
-| `reproduce.settings.json` | [`reproduce.settings.example.json`](./templates/reproduce.settings.example.json), what a reproduce wake may do |
-| `start` | [`start.example.sh`](./templates/start.example.sh) |
-| `tracker.md` | you and setup write it |
-| `feature-map.md` | [`feature-map.example.md`](./skills/reproduce-and-fix-issues/references/feature-map.example.md) |
-| `routing.md`, optional | [`routing.example.md`](./skills/triage-issue-reports/references/routing.example.md) |
-
+4. fill in your own configuration with setup. it lives outside the copied pack, in `.claude/benny/`.
 5. approve posting to your channel when setup asks. until then benny posts nothing.
 6. commit `.claude/automations/benny/`, `.claude/agents/benny-*.md`, `.claude/benny/` and `.mcp.json` to the default branch through your normal review, and keep the checkout on a branch that has them.
 7. send a harmless test report, run one `--once` wake of each role, and verify every source-channel post stays in the original thread. then start both roles.
@@ -53,11 +42,22 @@ an idle wake still costs a model call every five minutes. raise `wake` in `.clau
 - **after a pstack-cc update:** check that `pstack.root` still exists, in `configuration.yaml` and both settings files.
 - **twice on the same report:** can't happen through a restart or overlap. [`wakes.md`](./references/wakes.md) explains the claims. finished reports are remembered in `state.directory`; you may delete entries older than the lookback.
 
-cron can start a wake while the last one runs. with `flock` installed `start --once` skips that wake; without it, use launchd or a systemd timer, which never overlap. give the scheduler a `PATH` with `claude`, `bun`, `git` and `gh` on it.
+when a scheduler starts `--once` while that role is still running, `start` skips the wake and exits 0. without `--once` it exits 1 and names the running session. give the scheduler a `PATH` with `claude`, `bun`, `git` and `gh` on it.
+
+## before you turn on reproduce
+
+triage only reads. **reproduce runs code on this machine as you.** it edits the repository and then runs your app and tests with those edits, and it can check out and run a pull request. the report that sets this off can come from anyone who can post in the channel. whatever your account can read, change or reach, that code could too.
+
+- **best:** run the reproduce role in a virtual machine or container, or under a separate user account, that holds only this repository and credentials made for benny.
+- **at least:** keep the [bash sandbox](https://code.claude.com/docs/en/sandboxing) that the reproduce settings turn on. commands can then write only in the worktree, the artifact folder and temporary folders, reach no network host you haven't listed, and not read your ssh keys or `gh` login. it needs `bubblewrap` and `socat` on linux, and the role won't start without it. anthropic says it is not a security boundary: most other files stay readable, and excluded commands run outside it.
+- if your app can't run in the sandbox, use a separate machine or user. don't just turn the sandbox off.
+- if neither is acceptable, run triage alone. it works without the second role.
+
+protect your default branch on github, with required reviews and no bypass for the account benny uses. the rules below are checks on command text, not a wall, and only github can refuse a push for certain.
 
 ## limits
 
-- a wake runs with `--permission-mode dontAsk`: what the settings file doesn't allow is refused. permissions are never bypassed, and your own user-level allow rules are not loaded.
-- a hook, [`slack-guard`](./scripts/slack-guard), refuses every post except a reply in a source-channel thread or a post in the operations channel.
-- benny opens draft pull requests only. it never merges, deploys or messages anyone anywhere else. allow rules match command text, so they are not a wall: protect your default branch on github too.
+- a wake runs with `--permission-mode dontAsk`: what the settings file doesn't allow is refused. permissions are never bypassed, and your own user-level allow rules and claude.ai connectors are not loaded.
+- a hook, [`slack-guard`](./scripts/slack-guard), refuses every post except a reply in a source-channel thread or a post in the operations channel, and any post that would notify a whole channel or group.
+- benny opens draft pull requests only. it never merges, deploys or messages anyone anywhere else. it reaches the git remote only through [`remote`](./scripts/remote), which can fetch and open a draft from benny's own branch; `git push` and `gh pr create` are refused.
 - with slack's own server benny posts as the account that signed in. use a separate slack account for benny if its replies should not look like yours.

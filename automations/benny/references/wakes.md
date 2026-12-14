@@ -14,7 +14,7 @@ A report is identified by the source channel ID and its root message timestamp.
 
 ## report-state
 
-Type the script's absolute path and the absolute `state.directory` as they appear in the allow rule, one command per call, with nothing piped or chained. Stages are `triage`, `reproduce` and `fix`.
+Type the script's absolute path and the absolute `state.directory` as they appear in the allow rule, one command per call, with nothing piped or chained. Stages are `triage`, `reproduce`, `fix` and `follow-up`.
 
 ```text
 report-state <state dir> open   <stage> <minutes> <channel> <ts>...           prints the reports a wake may claim
@@ -27,7 +27,7 @@ report-state <state dir> show   <stage> <channel> <ts>                        pr
 
 `<minutes>` is the stage's budget: `budgets.triage_total_minutes`, `budgets.repro_minutes` or `budgets.fix_minutes`. A claim with no note for that long belongs to a dead run and can be taken over. After three attempts that never finished, `open` stops offering the report and prints a line saying so; put that line in the wake's output for the operator.
 
-Exit status 3 means the report is not yours: another run has it or finished it. Stop work on it at once and write nothing more anywhere.
+Exit status 3 means the report is not yours: another run has it or finished it. Stop work on it at once and write nothing more anywhere. Any other failure means the state directory can't be trusted: end the wake, write nothing, and report the message.
 
 Notes hold facts you produced: URLs, timestamps, branch names, paths. Never copy report text into a command.
 
@@ -60,7 +60,11 @@ The lookback is the catch-up: reports posted while benny was down are still foun
 
 ## Follow-ups
 
-`list` shows recently finished reports and their age. Inside the follow-up window the operational file names, read the thread again. Answer a question only when it is addressed to benny and is newer than benny's last message in that thread. That check keeps a later wake from answering twice.
+`list` shows recently finished reports and their age. Inside the follow-up window the operational file names, read the thread again. Look only for messages after benny's last stage post that are addressed to benny or correct its result.
+
+A finished report takes no more notes, so each such message gets its own claim: stage `follow-up`, the channel it is in, and the message's own timestamp. `<minutes>` is the role's budget, `budgets.triage_total_minutes` or `budgets.repro_minutes`. Then follow "Around each report" with that claim: `note` before the answer, the tracker correction or the rerun, and `finish` as `answered`, `corrected`, `rerun` or `nothing to do`.
+
+`open` never offers a finished message again, so a later wake can't repeat a correction. After an interrupted attempt, read the issue or the thread first and finish without writing when the change is already there.
 
 ## Tools in a wake
 

@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Benny ships as a dormant automation pack inside pstack-cc. The plugin manifest exposes only pstack's normal skill root; this file and the two operational files are not slash skills.
 
-The human enters setup by pointing Claude Code at the pack's `FOR_AGENTS.md`. The bootstrap flow copies the whole pack into the target repository, then reads this file directly at `.claude/automations/benny/skills/setup-benny/SKILL.md`.
+The human enters setup by pointing Claude Code at the pack's `FOR_AGENTS.md`. Section 1 copies the whole pack into the target repository. After it, continue from the copy at `.claude/automations/benny/skills/setup-benny/SKILL.md`.
 
 Benny needs external configuration, a connected Slack MCP server, and two live automations. Run setup in an interactive session in the target repository, where the human can answer.
 
@@ -98,12 +98,12 @@ Any Slack MCP server works if it can read a channel's history, read a thread, an
 claude mcp add --transport http --scope project --client-id <client id> --callback-port <port> slack https://mcp.slack.com/mcp
 ```
 
-Project scope matters. It writes `.mcp.json`, the only place a wake loads servers from. Then the user opens `claude` in the repository, approves the server, and signs in from `/mcp` or with `claude mcp login slack`. The token stays with Claude Code. A server started from a command takes its token from the environment, so write `${NAME}` in `.mcp.json`, never the value, and remember that a background session gets only `PATH` from the shell.
+Project scope matters. It writes `.mcp.json`, which a wake loads. Servers you added for yourself are not loaded, and `disableClaudeAiConnectors` in both settings files keeps claude.ai connectors such as mail and calendar out. Then the user opens `claude` in the repository, approves the server, and signs in from `/mcp` or with `claude mcp login slack`. The token stays with Claude Code. A server started from a command takes its token from the environment, so write `${NAME}` in `.mcp.json`, never the value, and remember that a background session gets only `PATH` from the shell. Such a server also runs outside the sandbox, in the reproduce role's worktree, where a pull request's files may be checked out. Prefer a hosted server. Otherwise its command must read no configuration from the current folder: `bun` needs `--no-env-file --config=/dev/null`, and `npx` or `uvx` should be replaced by the installed program's absolute path.
 
 Read the tool names from the server. Do not guess them. Print the ones a wake really gets:
 
 ```bash
-claude -p --model haiku --setting-sources project --settings '{"enabledMcpjsonServers":["slack"]}' --permission-mode dontAsk --output-format stream-json --verbose "Reply with OK." < /dev/null | bun -e 'for (const line of (await Bun.stdin.text()).trim().split("\n")) { const m = JSON.parse(line); if (m.subtype === "init") console.log(m.mcp_servers, m.tools.filter((t) => t.startsWith("mcp__"))); }'
+claude -p --model haiku --setting-sources project --settings '{"enabledMcpjsonServers":["slack"],"disableClaudeAiConnectors":true}' --permission-mode dontAsk --output-format stream-json --verbose "Reply with OK." < /dev/null | bun --no-env-file --config=/dev/null -e 'for (const line of (await Bun.stdin.text()).trim().split("\n")) { const m = JSON.parse(line); if (m.subtype === "init") console.log(m.mcp_servers, m.tools.filter((t) => t.startsWith("mcp__"))); }'
 ```
 
 From that list and each tool's description and inputs, fill:
@@ -166,11 +166,25 @@ Replace every `{{...}}` in the two settings files and in `start`:
 | `{{CHANNEL_INPUT}}`, `{{THREAD_INPUT}}` | from section 4 |
 | `{{CONTROL_COMMAND}}`, `{{TEST_COMMAND}}` | one `Bash(<command> *)` entry for each command the control skill and the repository's checks run |
 
-The example paths begin with one slash of their own, so `Read(/{{REPO}}/...)` becomes `Read(//home/you/...)`, which is how a rule names an absolute path. When `branch_prefix` is not `benny/`, change the push rule too. When `slack.mcp_server` is not `slack`, change `enabledMcpjsonServers` too. When `slack.operations_edit_tool` is set, allow it in the reproduce file and give it a second hook entry with the same command.
+The example paths begin with one slash of their own, so `Read(/{{REPO}}/...)` becomes `Read(//home/you/...)`, which is how a rule names an absolute path. When `branch_prefix` is not `benny/`, change it in the `scripts/remote` rule and in `sandbox.excludedCommands` too. When `slack.mcp_server` is not `slack`, change `enabledMcpjsonServers` too. When `slack.operations_edit_tool` is set, allow it in the reproduce file and give it a second hook entry with the same command.
 
-Keep the lists narrow. Never use a bare `Bash`, a whole-server rule such as `mcp__slack__*`, or `bypassPermissions`. A wake loads the project's own `.claude/settings.json` too, so read its `permissions.allow` and hooks with the user, and name anything that would let a wake post, merge or deploy.
+Keep the lists narrow. Never use a bare `Bash`, a whole-server rule such as `mcp__slack__*`, or `bypassPermissions`. Never allow `git push`, `git fetch` with arguments, or `gh pr create`: the reproduce role does all three through `scripts/remote`. A wake loads the project's own `.claude/settings.json` too, so read its `permissions.allow` and hooks with the user, and name anything that would let a wake post, merge or deploy.
 
 Both roles read `../../templates/triage-automation-prompt.md` or `../../templates/reproduce-automation-prompt.md` from the copied pack on every wake. `start` passes the path, so nothing is pasted into a session. Read `../../FOR_AGENTS.md` to check that the finished configuration matches the user's intent.
+
+### Contain the reproduce role
+
+It runs the app and the tests with its own edits, and can run a pull request's code, as the user who started it. A Slack report can set that off. Tell the user so in plain words, and read them "before you turn on reproduce" in `../../README.md`. Recommend a virtual machine, a container or a separate user account.
+
+`reproduce.settings.json` also turns on Claude Code's Bash sandbox, with no network and without the `gh` login. Check it with the user:
+
+- On Linux it needs `bubblewrap` and `socat`. List them if they are missing; do not install them. `failIfUnavailable` keeps the role from starting without it.
+- Run the setup check in `../reproduce-and-fix-issues/references/control-adapter.md` with the filled settings file, not only in this session. On Linux each command has its own loopback network, so a server started by one command can't be reached from the next. The control skill must start and drive the app in one command.
+- Add a host to `sandbox.network.allowedDomains` or a folder to `sandbox.filesystem.allowWrite` only when the app needs it. A command can send anything it can read to a listed host, so never list `github.com`.
+- Add `~`-paths of other credentials on this machine to `sandbox.credentials.files`.
+- Never put the control or test command in `excludedCommands`. If the app can't run in the sandbox, the role needs its own machine or user. Leave it disabled until it has one.
+
+Also have the user protect the default branch on GitHub, with no bypass for the account benny uses.
 
 ### Check it
 
@@ -181,7 +195,7 @@ Both roles read `../../templates/triage-automation-prompt.md` or `../../template
 
 ### Get approval
 
-Show the user the source channel, the operations channel, the Slack account that will post, and what each role may do. Ask for explicit approval to post replies in that channel. Benny never merges, deploys, or messages anywhere else, and this approval covers nothing else.
+Show the user the source channel, the operations channel, the Slack account that will post, and what each role may do. Ask for explicit approval to post replies in that channel. Ask separately whether to run the reproduce role, after the user has heard that it runs code as them and has chosen how to contain it. Benny never merges, deploys, or messages anywhere else, and this approval covers nothing else.
 
 Then set `slack.start_after_ts` to the timestamp of the newest message in the channel, so older reports are left alone.
 
@@ -200,7 +214,7 @@ Do not create duplicates. Finish validation, then have the user stop the running
 
 Use a test channel or a harmless test report.
 
-Before testing, confirm that `.claude/automations/benny/`, `.claude/agents/benny-reader.md`, `.claude/agents/benny-coder.md`, `.mcp.json` and `.claude/benny/` are committed on the default branch and pushed, because the reproduce worktree starts from there. If any check fails, stop. Tell the user that the automation cannot be enabled yet.
+Before testing, confirm that `.claude/automations/benny/`, `.claude/agents/benny-reader.md`, `.claude/agents/benny-coder.md`, `.mcp.json` and `.claude/benny/` are committed on the default branch and pushed, because the reproduce worktree starts from there. Check with `git ls-files`: a global ignore file can keep `.mcp.json` out of a commit without a word. If any check fails, stop. Tell the user that the automation cannot be enabled yet.
 
 Run `.claude/benny/start triage --once`, then `.claude/benny/start reproduce --once`. Verify:
 

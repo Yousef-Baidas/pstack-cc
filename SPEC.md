@@ -200,7 +200,7 @@ pstack-cc/
 4. Vendor `deslop`, `control-ui` and `control-cli`, and add `create-skill`.
 5. Set the panels in `arena`, `interrogate` and `show-me-your-work` to Claude models with fresh contexts.
 6. Build the runtime: the two hooks, `scripts/pstack-run`, background-session owners and verifiers, the `/loop` audit, the Autopilot playbooks, benny and `make-bot-ui`.
-7. After each step, run the Eval playbook on one small real project, and keep the change only if it holds up.
+7. Once, after step 6, run the Eval playbook on one small real project, and fix or drop whatever does not hold up.
 
 ## What the hub needs
 

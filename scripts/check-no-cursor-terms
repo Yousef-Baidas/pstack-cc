@@ -86,7 +86,6 @@ const EXCEPTIONS = [
 // files are done.
 const PENDING = [
   { prefix: "automations/benny/", reason: "Phase 4" },
-  { prefix: "skills/make-bot-ui/", reason: "Phase 4" },
 ];
 
 const args = process.argv.slice(2);

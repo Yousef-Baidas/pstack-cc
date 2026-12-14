@@ -26,7 +26,7 @@ if (!relative(cwd, here).startsWith("..")) {
 }
 // A * after a command also lets through flags that write files, such as git log --output=<path>.
 if (bot.allowedTools.some((rule) => /(^|[\s,])\*|Bash(?!\(\s*[^\s)])|Bash.*\*/s.test(rule))) {
-  quit("allowedTools lets too many shell commands through. Name each one in full, with no *, such as Bash(npm test).");
+  quit("allowedTools lets too many shell commands through. Name each one in full, with no *, such as Bash(git status).");
 }
 
 // --- clicks, kept on disk until a run has handled them ---

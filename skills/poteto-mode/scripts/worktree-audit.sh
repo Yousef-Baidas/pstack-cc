@@ -5,7 +5,8 @@
 # deletes anything; deletion stays a human-gated step in the playbook.
 #
 # BUCKET is "unknown, check by hand" when an input that decides it could not be
-# read. stderr says which. Needs git 2.36 or newer, jq, rg and gh.
+# read, or when the worktree is locked. stderr says which. Needs git 2.36 or
+# newer, jq, rg and gh.
 #
 # LAST_CHAT counts chats started in the main worktree, in the worktree itself, or
 # in a subfolder of either. A chat started anywhere else is not seen.
@@ -34,6 +35,8 @@ repo="${1:-$(git rev-parse --show-toplevel 2>/dev/null)}"
 cd "$repo" || exit 1
 # An exported GIT_DIR would point every git -C below at the same repo.
 unset $(git rev-parse --local-env-vars)
+# Without this, git status rewrites the index of the worktree it reads.
+export GIT_OPTIONAL_LOCKS=0
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "error: not a git repo: $repo" >&2; exit 1; }
 
 tmp=$(mktemp -d) || exit 1
@@ -55,6 +58,16 @@ git worktree list --porcelain -z > "$tmp/worktrees" 2>/dev/null \
 	|| { echo "error: git worktree list --porcelain -z failed; it needs git 2.36 or newer" >&2; exit 1; }
 IFS= read -r -d '' main_wt < "$tmp/worktrees"
 main_wt=${main_wt#worktree }
+# For a submodule or a --separate-git-dir repo, git lists the git folder there.
+# Chats ran in the checkout. A submodule's git folder names it; the other kind is
+# known only from inside the checkout. A bare repo has none.
+main_dir=$main_wt
+if [ "$(git -C "$main_wt" rev-parse --is-bare-repository 2>/dev/null)" != true ]; then
+	main_dir=$(git -C "$main_wt" rev-parse --show-toplevel 2>/dev/null)
+	if [ "$(git rev-parse --absolute-git-dir)" -ef "$(git rev-parse --git-common-dir)" ]; then
+		top=$(git rev-parse --show-toplevel 2>/dev/null) && main_dir=$top
+	fi
+fi
 
 if [ -z "$base" ]; then
 	for cand in "$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)" origin/main origin/master; do
@@ -87,7 +100,8 @@ fi
 prs="$tmp/prs"; prs_complete=yes
 if remotes=$(git remote) && [ -z "$remotes" ]; then echo "[]" > "$prs"
 elif ! { gh pr list --author "@me" --state all --limit 1000 --json number,state,headRefName > "$tmp/gh" 2>/dev/null \
-	&& jq -e '[.[] | {number, state: (.state | ascii_downcase), head: .headRefName}]' "$tmp/gh" > "$prs" 2>/dev/null; }; then
+	&& jq -es 'if length == 1 and (.[0] | type) == "array" then .[0] else error end
+		| map({number, state: (.state | ascii_downcase), head: .headRefName})' "$tmp/gh" > "$prs" 2>/dev/null; }; then
 	echo "[]" > "$prs"; prs_complete=no; warn "could not read PRs (needs gh, logged in, and jq)"
 elif ! jq -e 'length < 1000' "$prs" >/dev/null; then
 	prs_complete=no; warn "gh returned 1000 PRs, so older ones are missing"
@@ -165,7 +179,8 @@ add_chats() {
 
 dirs=(); chats_readable=$chats_searchable
 if [ "$chats_searchable" = yes ]; then
-	add_chats "$main_wt" || chats_readable=no
+	if [ -d "$main_dir" ]; then add_chats "$main_dir" || chats_readable=no
+	else warn "cannot find the main checkout, so its chats were not read; run this from inside it"; chats_readable=no; fi
 	# These two variables together give the folder a fixed name.
 	if [ -n "${CLAUDE_CONFIG_DIR:-}" ] && [ -n "${CLAUDE_CODE_PROJECT_DIR_NAME:-}" ]; then
 		add_folder "$projects/$CLAUDE_CODE_PROJECT_DIR_NAME" || chats_readable=no
@@ -178,13 +193,20 @@ now=$(date +%s)
 echo "# base: $base"
 printf "SIZE\tAGE\tMERGED\tDIRTY\tREMOTE\tPR\tLAST_CHAT\tBUCKET\tWORKTREE\n"
 
-while IFS= read -r -d '' wt; do
-	case "$wt" in "worktree "*) wt=${wt#worktree } ;; *) continue ;; esac
+while IFS= read -r -d '' line; do
+	case "$line" in
+	"worktree "*) wt=${line#worktree }; locked=no; continue ;;
+	locked|"locked "*) locked=yes; continue ;;
+	"") ;; # the end of one worktree's lines
+	*) continue ;;
+	esac
 	[ "$wt" = "$main_wt" ] && continue
 	name=$(show "$wt")
 	# Set to no when an input that decides the bucket could not be read.
 	known=$chats_readable
 	[ "$name" = "$wt" ] || { warn "path does not fit on one row: $name"; known=no; }
+	# Claude Code locks a worktree while an agent or background session runs in it.
+	[ "$locked" = no ] || { warn "$name is locked, so it may be in use"; known=no; }
 
 	size=$(du -sh "$wt" 2>/dev/null | head -n 1 | cut -f1)
 	# In a worktree that lost its .git file, git answers for the repo around it.
@@ -240,9 +262,11 @@ while IFS= read -r -d '' wt; do
 	last="-"; last_ts=0; dirs=(${main_dirs[@]+"${main_dirs[@]}"})
 	if [ "$chats_searchable" = yes ]; then add_chats "$wt" || known=no; fi
 	if [ ${#dirs[@]} -gt 0 ]; then
-		# The path as JSON writes it, without the quotes around it, as a regex.
-		json=$(jq -cn --arg p "$wt" '$p'); json=${json%'"'}; json=${json#'"'}
-		json=$(printf '%s' "$json" | sed 's/[][\.*+?(){}|^$]/\\&/g')
+		# The path as JSON writes it, as a regex. A shell command may hold a
+		# backslash, \\ in JSON, before any character that is special there.
+		json=$(jq -rn --arg p "$wt" '[$p | explode[] | [.] | implode
+			| (if test("[A-Za-z0-9/._-]") then "" else "(\\\\\\\\)?" end)
+			+ (tojson[1:-1] | gsub("(?<m>[\\\\.*+?()|{}\\[\\]^$])"; "\\\(.m)"))] | add')
 		before='(?-u:^|[^t]|(^|[^\\])(\\\\)*t)'
 		rg -l0 --no-config --no-ignore --hidden -aL -g '*.jsonl' -e "$before${json}[._-]*(?-u:[^A-Za-z0-9._-]|\$)" -- "${dirs[@]}" > "$tmp/hits" 2>/dev/null
 		[ $? -le 1 ] || { warn "rg could not search every transcript"; known=no; }

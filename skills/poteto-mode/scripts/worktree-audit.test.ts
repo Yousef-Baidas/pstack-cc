@@ -4,6 +4,7 @@ import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -118,8 +119,8 @@ function day(ageDays: number): string {
 
 type Row = { merged: string; dirty: string; pr: string; lastChat: string; bucket: string; worktree: string };
 
-function audit(env = environment()): { status: number | null; stderr: string; rows: Row[] } {
-  const run = spawnSync(SCRIPT, ["-b", "main", repo], { env, encoding: "utf8" });
+function audit(env = environment(), from = repo): { status: number | null; stderr: string; rows: Row[] } {
+  const run = spawnSync(SCRIPT, ["-b", "main", from], { env, encoding: "utf8" });
   const rows = run.stdout.split("\n").slice(2).filter(Boolean).map((text) => {
     const [, , merged = "", dirty = "", , pr = "", lastChat = "", bucket = "", worktree = "", ...rest] = text.split("\t");
     if (rest.length > 0) throw new Error("too many columns: " + text);
@@ -186,6 +187,16 @@ describe("readable input", () => {
     expect(bucket()).toBe("verify-recent-chat");
   });
 
+  it.each([
+    ["two words", "two\\ words"],
+    ["a(b)&c", "a\\(b\\)\\&c"],
+    [ODD, 'a\\\\b\\"c'],
+  ])("finds %j escaped for the shell", (name, escaped) => {
+    const worktree = addWorktree(name);
+    writeChat(folderOf(repo), line(repo) + command("cd " + join(root, escaped) + " && make"), 0);
+    expect(audit().rows).toMatchObject([{ bucket: "verify-recent-chat", worktree }]);
+  });
+
   it("takes every character of a path literally", () => {
     const worktree = addWorktree("a\\b\"c [d].*+?(e){2}|^$&#~");
     writeChat(folderOf(repo), line(repo) + command("cd '" + worktree + "' && make"), 0);
@@ -208,6 +219,80 @@ describe("readable input", () => {
     fakeTool("gh", `echo '[{"number":7,"state":"OPEN","headRefName":"topic"}]'`);
     expect(bucket()).toBe("hold-open-pr");
   });
+});
+
+describe("a main worktree that git lists as its git folder", () => {
+  function chatIn(checkout: string, worktree: string): void {
+    writeChat(folderOf(checkout), line(checkout) + command("cd " + worktree + " && make"), 0);
+  }
+
+  it("finds the chats of a submodule's checkout", () => {
+    const outer = join(root, "outer");
+    const checkout = join(outer, "sub");
+    const worktree = join(root, "plain");
+    git(root, "init", "-q", outer);
+    git(outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", repo, "sub");
+    git(checkout, "worktree", "add", "-q", "-b", "topic", worktree);
+    chatIn(checkout, worktree);
+    expect(audit(environment(), checkout).rows).toMatchObject([{ bucket: "verify-recent-chat", worktree }]);
+    expect(audit(environment(), worktree).rows).toMatchObject([{ bucket: "verify-recent-chat", worktree }]);
+  });
+
+  it("finds the chats of a --separate-git-dir checkout only from inside it", () => {
+    const checkout = join(root, "checkout");
+    const worktree = join(root, "plain");
+    git(root, "init", "-q", "-b", "main", "--separate-git-dir", join(root, "store"), checkout);
+    git(checkout, "commit", "-q", "--allow-empty", "-m", "first");
+    git(checkout, "worktree", "add", "-q", "-b", "topic", worktree);
+    chatIn(checkout, worktree);
+    expect(audit(environment(), checkout).rows).toMatchObject([{ bucket: "verify-recent-chat", worktree }]);
+    const { rows, stderr } = audit(environment(), worktree);
+    expect(rows).toMatchObject([{ bucket: UNKNOWN, worktree }]);
+    expect(stderr).toContain("main checkout");
+  });
+
+  it("needs no checkout for a bare repo", () => {
+    const bare = join(root, "bare.git");
+    const worktree = join(root, "plain");
+    git(root, "clone", "-q", "--bare", repo, bare);
+    git(bare, "worktree", "add", "-q", "-b", "topic", worktree);
+    for (const from of [bare, worktree]) {
+      const { rows, stderr } = audit(environment(), from);
+      expect(rows).toMatchObject([{ bucket: "safe", worktree }]);
+      expect(stderr).toBe("");
+    }
+  });
+});
+
+describe("a locked worktree", () => {
+  it.each([[], ["--reason", "agent\nrunning"]])("is unknown, with a warning", (...reason) => {
+    const free = addWorktree("free", "free");
+    const worktree = addWorktree("plain");
+    git(repo, "worktree", "lock", ...reason, worktree);
+    const { rows, stderr } = audit();
+    const buckets = new Map(rows.map((row) => [row.worktree, row.bucket]));
+    expect(buckets).toEqual(new Map([[worktree, UNKNOWN], [free, "safe"]]));
+    expect(stderr).toContain(worktree + " is locked");
+  });
+
+  it("still reports a recent chat", () => {
+    const worktree = addWorktree("plain");
+    git(repo, "worktree", "lock", worktree);
+    writeChat(folderOf(worktree), line(worktree), 0);
+    expect(bucket()).toBe("verify-recent-chat");
+  });
+});
+
+it("does not write to a worktree's index", () => {
+  writeFileSync(join(repo, "file"), "");
+  git(repo, "add", "file");
+  git(repo, "commit", "-q", "-m", "file");
+  const worktree = addWorktree("plain");
+  utimesSync(join(worktree, "file"), 1, 1);
+  const index = join(repo, ".git/worktrees/plain/index");
+  const before = readFileSync(index);
+  expect(bucket()).toBe("safe");
+  expect(readFileSync(index).equals(before)).toBe(true);
 });
 
 describe("a chat that ran this script", () => {
@@ -371,6 +456,12 @@ describe("missing or failing tools", () => {
     const worktree = addWorktree("plain");
     writeChat(folderOf(worktree), line(worktree), 30);
     fakeTool(tool, "exit 2");
+    expect(bucket()).toBe(UNKNOWN);
+  });
+
+  it.each(["{}", "[] []", "null"])("is unknown when gh prints %s", (output) => {
+    addWorktree("plain");
+    fakeTool("gh", "echo '" + output + "'");
     expect(bucket()).toBe(UNKNOWN);
   });
 

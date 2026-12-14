@@ -556,6 +556,18 @@ test("reproduce is off until the operator says where it runs, and triage isn't",
   expect(readFileSync(join(import.meta.dir, "../README.md"), "utf8")).toContain("\n## before you turn on reproduce\n");
 });
 
+test("start says so when bun is missing, in both roles", () => {
+  const { root, state } = starter();
+  const path = join(root, "no-bun");
+  mkdirSync(path);
+  symlinkSync(Bun.which("bash")!, join(path, "bash"));
+  for (const form of [["triage"], ["triage", "--once"], ["reproduce"], ["reproduce", "--once"]]) {
+    const result = Bun.spawnSync([join(root, "start"), ...form], { env: { PATH: path } });
+    expect({ code: result.exitCode, err: result.stderr.toString() }).toEqual({ code: 1, err: `benny needs bun, and there is none on this PATH: ${path}\n` });
+  }
+  expect(existsSync(state)).toBe(false);
+});
+
 test("start refuses reproduce settings that leave .git writable", () => {
   const { settings, start } = starter();
   for (const text of ['{"sandbox":{"filesystem":{"allowWrite":[]}}}', '{"sandbox":{"filesystem":{"denyWrite":["/elsewhere/.git"]}}}', "not json"]) {

@@ -40,6 +40,12 @@ if [[ $role == reproduce ]]; then
   esac
 fi
 
+# This script and the slack-guard hook run on it, in both roles.
+if ! command -v bun >/dev/null; then
+  echo "benny needs bun, and there is none on this PATH: $PATH" >&2
+  exit 1
+fi
+
 cd "$repo"
 mkdir -p "$state"
 name=benny-$role

@@ -64,7 +64,11 @@ Correct the log, not the story. The audit never edits or removes a row, even an 
 
 ## Cross-model review of the trail
 
-Before handing back, spawn a subagent on a different model than the one that did the work: the first entry on the `final review` line in `~/.claude/rules/pstack-models.md` (default `sonnet high`, `opus high`) whose model is not the author's model. Pass that entry as `model` and `effort`. Self-review is not a substitute. The subagent reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each subagent's reasoning level for the job, per the Subagents section of the [**poteto-mode**](../poteto-mode/SKILL.md) skill.
+Before handing back, spawn a new subagent on a different model than the one that did the work: the first entry on the `final review` line in `~/.claude/rules/pstack-models.md` (default `sonnet high`, `opus high`) whose model is not the author's model. Self-review is not a substitute. The subagent reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky.
+
+You made and logged the run's decisions, so the author's model is yours, even when subagents on other models did part of the work. An `inherit` entry is your model too. When more than one entry is left, prefer one whose model did none of the work. If the reviewer's model did some of it, say in the Attention section which rows. If no entry differs from your model, or the `Agent` tool rejects those that do, use the first default that differs. If that is rejected too, use the first entry the tool takes and say in the Attention section that the reviewer shares your model.
+
+Spawn it with `subagent_type: "Explore"` and the entry's `model` and `effort`. It keeps the listed effort, per the Subagents section of the [**poteto-mode**](../poteto-mode/SKILL.md) skill. Never use `subagent_type: "fork"`, which copies your conversation and runs on your model, and never ask an earlier subagent with `SendMessage`. The brief gives the absolute paths of the log and the transcript, with the subagent transcripts folder when there is one, and says not to edit files. Check `git status` afterwards. Have it flag:
 
 - Decisions logged with weak or absent evidence.
 - Verification steps skipped or claimed without proof in the transcript.

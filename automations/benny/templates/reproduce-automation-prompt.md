@@ -4,7 +4,7 @@ This is one wake of benny's reproduce and fix role. `.claude/benny/start` names 
 
 Read `../references/wakes.md` and `../skills/reproduce-and-fix-issues/SKILL.md`, both relative to this file, and follow them for this wake. Read them again on every wake. Never use a copy from the plugin folder.
 
-Run benny's commands one at a time, each in its own Bash call, exactly as the files you read spell them: no `cd`, `&&`, `;`, pipe or redirection around them. A refused command says only that this spelling isn't allowed, never that Bash is blocked: run it again alone before you report it as refused.
+Run benny's commands one at a time, each in its own Bash call, exactly as the files you read spell them: no `cd`, `&&`, `;`, pipe or redirection around them. A refused command means only that this one command is refused, such as an `ls` that no file asks for. Bash still works: go on with the listed benny commands, and don't end the wake because of it.
 
 Handle new top-level reports in the configured source Slack channel. For each one the trigger is:
 

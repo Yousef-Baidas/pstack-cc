@@ -53,8 +53,8 @@ A branch name picks the newest session on that branch.
 
 The record is a log. What continue repeats is kept in \${XDG_STATE_HOME:-~/.local/state}/pstack-cc,
 and a session with no state there can't be continued. That protects against a session that edits
-the record, not against one that can write the state folder: it could change its own permission
-mode, flags and worktree.
+the record, not against one that can write the state folder, such as one in auto mode: it could
+change its own permission mode, flags and worktree.
 
 Exits 0 on success, 1 on a failure or refusal, 2 on a usage error, and continue passes on the
 exit code of a failed claude.`;
@@ -190,13 +190,28 @@ function real(path: string): string {
   return existsSync(path) ? realpathSync(path) : path;
 }
 
+const skipped = new Set<string>();
+
+/** One broken file must not stop the commands for every other session. */
+function loadSession(path: string): Session[] {
+  try {
+    const session = JSON.parse(readFileSync(path, "utf8"));
+    if (typeof session.folder === "string" && typeof session.startedAt === "string") return [session];
+  } catch {
+    // Named below.
+  }
+  if (!skipped.has(path)) console.error("pstack-run: skipped a broken session file: " + path);
+  skipped.add(path);
+  return [];
+}
+
 /** The sessions recorded in this folder, oldest first. */
 function readSessions(folder: string): Session[] {
   const states = join(stateRoot(), "sessions");
   if (!existsSync(states)) return [];
   return readdirSync(states)
     .filter((name) => name.endsWith(".json"))
-    .map((name): Session => JSON.parse(readFileSync(join(states, name), "utf8")))
+    .flatMap((name) => loadSession(join(states, name)))
     .filter((session) => real(session.folder) === real(folder))
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 }
@@ -336,13 +351,20 @@ function wasReported(id: string, mark: string): boolean {
   return existsSync(path) && readFileSync(path, "utf8") === mark;
 }
 
-/** For continue and stop: the root ran them itself, so wait has nothing to report. */
+/**
+ * For continue and stop: the root ran them itself, so wait has nothing to report.
+ * What they did is done by now, so a failure here is only reported.
+ */
 function recordEnd(session: Session, event: "continue" | "stop", why: string, pairs: Record<string, string>, result: string): void {
   const ts = new Date().toISOString();
-  saveSession({ ...session, last: { ts, event, result } });
-  markReported(session.id, "ended " + ts);
   const verb = event === "stop" ? "stopped" : "continued";
-  record(session.file, verb + " " + session.role + " " + session.name + " on " + session.branch, why, { event, session: session.session, id: session.id, ...pairs }, result);
+  try {
+    saveSession({ ...session, last: { ts, event, result } });
+    markReported(session.id, "ended " + ts);
+    record(session.file, verb + " " + session.role + " " + session.name + " on " + session.branch, why, { event, session: session.session, id: session.id, ...pairs }, result);
+  } catch (error) {
+    console.error("pstack-run: " + verb + " " + session.id + " could not be recorded\n" + (error as Error).message);
+  }
 }
 
 // Commands
@@ -525,10 +547,7 @@ async function start(args: string[], claudeFlags: string[]): Promise<number> {
       }
       if (full || Date.now() >= deadline) break;
     }
-    if (full) {
-      saveSession({ ...session, session: full });
-      record(file, "found the full session id of " + name, "continue needs it", { event: "identify", session: full, id }, "started");
-    }
+    if (full) saveSession({ ...session, session: full });
     console.log("session   " + (full || "not found in claude agents, so only the short id is recorded"));
     console.log("record    " + file);
     return 0;
@@ -723,8 +742,8 @@ async function continueSession(args: string[]): Promise<number> {
     const ok = code === 0 && report !== null && !report.is_error;
     const denials = report?.permission_denials?.length ?? 0;
     const result = interrupted && !ok ? "interrupted" : ok ? "done" + (denials ? ", " + denials + " permission denials" : "") : "failed (exit " + code + ")";
-    recordEnd(session, "continue", "its prompt is " + resolve(promptFile), { "total-cost-usd": report?.total_cost_usd?.toFixed(4) ?? "" }, result);
     if (output.trim()) console.log(output.trim());
+    recordEnd(session, "continue", "its prompt is " + resolve(promptFile), { "total-cost-usd": report?.total_cost_usd?.toFixed(4) ?? "" }, result);
     if (!ok) console.error("pstack-run: " + result);
     return ok ? 0 : code || 1;
   } finally {

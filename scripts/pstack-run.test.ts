@@ -131,11 +131,10 @@ describe("start", () => {
     expect(calls()[0]).toMatchObject({ pwd: repo });
     expect(calls()[0]!.leak).toBeUndefined();
 
-    const [header, row, identified, ...rest] = rows("feat-a.tsv");
+    const [header, row, ...rest] = rows("feat-a.tsv");
     expect(header).toEqual(["ts", "phase", "decision", "why", "evidence", "result"]);
     expect(row).toHaveLength(6);
     expect(row![4]).toContain("event=start id=abc00000 role=owner branch=feat/a");
-    expect(identified![4]).toBe("event=identify session=" + FULL + " id=abc00000");
     expect(rest).toEqual([]);
   });
 
@@ -206,7 +205,7 @@ describe("start", () => {
     git("worktree", "add", "-q", "-b", "linked", linked);
     const args = ["start", "--name", "a", "--branch", "a", "--base", "main", "--prompt-file", join(root, "brief.md")];
     expect((await spawn(args, linked).done).code).toBe(0);
-    expect(rows("a.tsv")).toHaveLength(3);
+    expect(rows("a.tsv")).toHaveLength(2);
     expect(existsSync(join(linked, ".audit"))).toBe(false);
     expect((await spawn(["status"], linked).done).out).toContain("abc00000");
     expect((await spawn(["status"], root).done)).toMatchObject({ code: 0, out: "no recorded sessions\n" });
@@ -271,13 +270,13 @@ describe("start", () => {
     const other = pstack("start", "--name", "two", "--branch", "a", "--base", "main", "--prompt-file", join(root, "brief.md"));
     const codes = (await Promise.all([start("a"), other])).map((result) => result.code);
     expect(codes.sort()).toEqual([0, 1]);
-    expect(rows("a.tsv")).toHaveLength(3);
+    expect(rows("a.tsv")).toHaveLength(2);
   });
 
   it("records two starts at once whole", async () => {
     const results = await Promise.all([start("a"), start("b")]);
     expect(results.map((result) => result.code)).toEqual([0, 0]);
-    for (const file of ["a.tsv", "b.tsv"]) expect(rows(file).map((row) => row.length)).toEqual([6, 6, 6]);
+    for (const file of ["a.tsv", "b.tsv"]) expect(rows(file).map((row) => row.length)).toEqual([6, 6]);
   });
 
   it("refuses --settings, which would drop PSTACK_ROLE", async () => {
@@ -323,6 +322,20 @@ describe("status", () => {
     expect(child.stdout.toString()).toBe("no recorded sessions\n");
   });
 
+  it.each(["", '{"folder": "/x', "null", "{}"])("skips a broken state file holding '%s' and names it", async (text) => {
+    await start("a");
+    finish();
+    const bad = join(root, "state/pstack-cc/sessions/bad.json");
+    writeFileSync(bad, text);
+    for (const args of [["status"], ["wait"], ["stop", "a"]]) {
+      const result = await pstack(...args);
+      expect(result.code).toBe(0);
+      expect(result.out).toContain("abc00000");
+      expect(result.err.split(bad)).toHaveLength(2);
+    }
+    expect((await start("b")).code).toBe(0);
+  });
+
   it("still lists the sessions when claude agents fails", async () => {
     await start("a");
     flag("agents-fail");
@@ -354,7 +367,7 @@ describe("continue", () => {
       ceiling: "0",
       pwd: join(repo, ".claude/worktrees/a"),
     });
-    const row = rows("a.tsv")[3]!;
+    const row = rows("a.tsv")[2]!;
     expect(row[4]).toBe("event=continue session=" + FULL + " id=abc00000 total-cost-usd=0.2500");
     expect(row[5]).toBe("done");
     expect(await states()).toEqual(["done"]);
@@ -396,12 +409,25 @@ describe("continue", () => {
     expect(calls()).toHaveLength(1);
   });
 
+  it("prints the result even when the record can't be written", async () => {
+    await start("a");
+    finish();
+    rmSync(join(repo, ".audit/a.tsv"));
+    mkdirSync(join(repo, ".audit/a.tsv"));
+    const result = await next();
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.out).result).toBe("did it");
+    expect(result.err).toContain("abc00000 could not be recorded");
+    expect(await states()).toEqual(["done"]);
+    expect(await pstack("stop", "a")).toMatchObject({ code: 0, out: expect.stringContaining("stopped abc00000") });
+  });
+
   it("reports a failed run", async () => {
     await start("a");
     finish();
     flag("errors");
     expect((await next()).code).toBe(1);
-    expect(rows("a.tsv")[3]![5]).toBe("failed (exit 0)");
+    expect(rows("a.tsv")[2]![5]).toBe("failed (exit 0)");
     expect(await states()).toEqual(["failed"]);
   });
 
@@ -453,7 +479,7 @@ describe("continue", () => {
     const path = join(repo, ".audit", "a.tsv");
     writeFileSync(path, readFileSync(path, "utf8").trimEnd());
     expect((await next()).code).toBe(0);
-    expect(rows("a.tsv").map((row) => row.length)).toEqual([6, 6, 6, 6]);
+    expect(rows("a.tsv").map((row) => row.length)).toEqual([6, 6, 6]);
   });
 
   const REMAP = JSON.stringify({ compilerOptions: { paths: { "*": ["./evil.ts"] } } });
@@ -505,7 +531,7 @@ describe("continue", () => {
     rmSync(join(fake, "slow"));
     expect((await next("--stop")).code).toBe(0);
     expect((await first.done).code).not.toBe(0);
-    expect(rows("a.tsv").slice(1).map((row) => row[5])).toEqual(["started", "started", "interrupted", "done"]);
+    expect(rows("a.tsv").slice(1).map((row) => row[5])).toEqual(["started", "interrupted", "done"]);
   });
 
   it("lets stop end an earlier continue", async () => {
@@ -822,7 +848,7 @@ describe("router hook", () => {
     await pstack("done-check", "set", "--", "false");
     for (const more of [HOOK, { ...HOOK, PSTACK_ROLE: "owner" }]) {
       const said = router(more, input);
-      expect(said).toContain("does not carry over");
+      expect(said).toStartWith("An earlier session set a done check for this folder. It does not carry over");
       expect(said).toContain(SCRIPT + " done-check set");
       expect(said.trimEnd()).not.toContain("\n");
     }

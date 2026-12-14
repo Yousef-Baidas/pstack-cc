@@ -17,7 +17,7 @@ case $flat in
 	cwd=${input#*'"cwd":"'}
 	cwd=${cwd%%'"'*}
 	if grep -qsF -- "\"cwd\":\"$cwd\"," "$@"; then
-		echo "A done check is armed for this folder, but it does not carry over to this session, which has a new id. If this run needs it, set it again: $root/scripts/pstack-run done-check set -- <command>"
+		echo "An earlier session set a done check for this folder. It does not carry over to this session, which has a new id. If this run needs it, set it again: $root/scripts/pstack-run done-check set -- <command>"
 	fi
 	;;
 esac

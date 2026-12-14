@@ -91,7 +91,7 @@ Many of these never name the command; they say "commit", "diff against main" or 
 
 | Tool | Needed by | Required? | Version | License |
 | --- | --- | --- | --- | --- |
-| bubblewrap (Linux) | `automations/benny/`, for the Bash sandbox its reproduce role runs in | Required on Linux for that role, which won't start without it; triage doesn't need it | none pinned | [LGPL-2.0-or-later](https://github.com/containers/bubblewrap/blob/main/COPYING) |
+| bubblewrap (Linux) | `automations/benny/`, for the Bash sandbox its reproduce role runs in | Required on Linux for that role, which is off by default and won't start without it; triage doesn't need it | none pinned | [LGPL-2.0-or-later](https://github.com/containers/bubblewrap/blob/main/COPYING) |
 | socat (Linux) | as above | as above | none pinned | [GPL-2.0-only](http://www.dest-unreach.org/socat/) |
 
 ## Video
@@ -128,7 +128,7 @@ All optional. `benchmark-checklist` names the profilers as examples.
 
 | Tool | Needed by | Required? | Version | License |
 | --- | --- | --- | --- | --- |
-| Tailscale client | `make-bot-ui` | Optional: only to reach the page from another device. The operator installs it and logs in | none pinned | [BSD-3-Clause](https://github.com/tailscale/tailscale/blob/main/LICENSE); the macOS, iOS and Windows GUI wrappers are [not open source](https://github.com/tailscale/tailscale#other-clients) |
+| Tailscale client | `make-bot-ui` | Optional: only to reach the page from another device, which is off until the operator turns it on. The operator installs it and logs in | none pinned | [BSD-3-Clause](https://github.com/tailscale/tailscale/blob/main/LICENSE); the macOS, iOS and Windows GUI wrappers are [not open source](https://github.com/tailscale/tailscale#other-clients) |
 | Headscale | `make-bot-ui`, as a self-hosted replacement for Tailscale's hosted control server | Optional; the skill names it as the open-source choice | none pinned | [BSD-3-Clause](https://github.com/juanfont/headscale/blob/main/LICENSE) |
 
 ## Not open source

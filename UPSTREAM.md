@@ -14,6 +14,7 @@ pstack-cc is a port of [pstack](https://github.com/cursor/plugins/tree/main/psta
 | --- | --- |
 | `agents/`, `skills/`, `docs/` (except the rows below) | `harness/pstack/claude-code/`, the Claude Code tree pstack generates |
 | `docs/guide/07-overnight.md` | `pstack/docs/guide/07-overnight.md` |
+| `skills/poteto-mode/references/review-bot-triage.md` | `skills/poteto-mode/references/bugbot-triage.md` in the generated tree, renamed |
 | `automations/`, `assets/`, `README.md` | `pstack/` |
 | `skills/deslop/`, `skills/control-ui/`, `skills/control-cli/` (added in a later phase) | `cursor-team-kit/skills/` |
 | `.claude-plugin/plugin.json` | `harness/pstack/claude-code/.claude-plugin/plugin.json`, rewritten for the fork |
@@ -21,6 +22,8 @@ pstack-cc is a port of [pstack](https://github.com/cursor/plugins/tree/main/psta
 | `NOTICES` (license text) | `cursor-team-kit/LICENSE` |
 
 Everything else was written for pstack-cc.
+
+One upstream file is left out on purpose: `docs/harness/claude-code.md`, the adapter that maps Cursor names to Claude Code. pstack-cc writes the Claude Code names into the skills and docs instead, so the line that tells a skill to read the adapter is gone too.
 
 ## Get the upstream source
 
@@ -40,12 +43,13 @@ git diff --no-index /tmp/pstack-upstream/harness/pstack/claude-code/agents agent
 git diff --no-index /tmp/pstack-upstream/harness/pstack/claude-code/skills skills
 git diff --no-index /tmp/pstack-upstream/harness/pstack/claude-code/docs docs
 git diff --no-index /tmp/pstack-upstream/pstack/docs/guide/07-overnight.md docs/guide/07-overnight.md
+git diff --no-index /tmp/pstack-upstream/harness/pstack/claude-code/skills/poteto-mode/references/bugbot-triage.md skills/poteto-mode/references/review-bot-triage.md
 git diff --no-index /tmp/pstack-upstream/pstack/automations automations
 git diff --no-index /tmp/pstack-upstream/pstack/assets assets
 git diff --no-index /tmp/pstack-upstream/pstack/README.md README.md
 ```
 
-Add `--stat` for a summary. The vendored cursor-team-kit skills show up as added files in the `skills` diff; once they are in, compare them with their own source:
+Add `--stat` for a summary. The `docs` diff always shows `harness/claude-code.md` as deleted, and the `skills` diff can show the triage file as one deleted and one added. The vendored cursor-team-kit skills show up as added files in the `skills` diff; once they are in, compare them with their own source:
 
 ```sh
 git diff --no-index /tmp/pstack-upstream/cursor-team-kit/skills/deslop skills/deslop
@@ -63,15 +67,16 @@ git diff --no-index /tmp/pstack-upstream/cursor-team-kit/skills/control-cli skil
    git -C /tmp/pstack-upstream diff --stat 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- harness/pstack/claude-code pstack cursor-team-kit/skills/deslop cursor-team-kit/skills/control-ui cursor-team-kit/skills/control-cli cursor-team-kit/LICENSE
    ```
 
-2. On a new branch with a clean working tree, fetch the recorded upstream commit into this repo, then apply the changes as three-way merges. The first `git apply` covers the generated tree, the second the parts taken from `pstack/`:
+2. On a new branch with a clean working tree, fetch the recorded upstream commit into this repo, then apply the changes as three-way merges. The first `git apply` covers the generated tree, without the adapter and the renamed triage file. The second applies the triage file's changes under its new name. The third covers the parts taken from `pstack/`:
 
    ```sh
    git fetch /tmp/pstack-upstream 67f6abcbeaa4b549c30f7fd7074424b3f747dcab
-   git -C /tmp/pstack-upstream diff --binary --full-index --relative=harness/pstack/claude-code 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- harness/pstack/claude-code/agents harness/pstack/claude-code/skills harness/pstack/claude-code/docs ':!harness/pstack/claude-code/docs/guide/07-overnight.md' | git apply --3way --allow-empty
+   git -C /tmp/pstack-upstream diff --binary --full-index --relative=harness/pstack/claude-code 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- harness/pstack/claude-code/agents harness/pstack/claude-code/skills harness/pstack/claude-code/docs ':!harness/pstack/claude-code/docs/guide/07-overnight.md' ':!harness/pstack/claude-code/docs/harness' ':!harness/pstack/claude-code/skills/poteto-mode/references/bugbot-triage.md' | git apply --3way --allow-empty
+   git -C /tmp/pstack-upstream diff --binary --full-index --relative=harness/pstack/claude-code 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- harness/pstack/claude-code/skills/poteto-mode/references/bugbot-triage.md | sed -E '/^(diff --git|---|\+\+\+) /s/bugbot-triage/review-bot-triage/g' | git apply --3way --allow-empty
    git -C /tmp/pstack-upstream diff --binary --full-index --relative=pstack 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- pstack/automations pstack/assets pstack/README.md pstack/docs/guide/07-overnight.md | git apply --3way --allow-empty
    ```
 
-   Once the cursor-team-kit skills are in, a third command covers them:
+   Once the cursor-team-kit skills are in, a fourth command covers them:
 
    ```sh
    git -C /tmp/pstack-upstream diff --binary --full-index --relative=cursor-team-kit 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- cursor-team-kit/skills/deslop cursor-team-kit/skills/control-ui cursor-team-kit/skills/control-cli | git apply --3way --allow-empty
@@ -79,9 +84,15 @@ git diff --no-index /tmp/pstack-upstream/cursor-team-kit/skills/control-cli skil
 
    A three-way merge needs the unmodified upstream files from the recorded commit. This repo's history doesn't keep them all, because a pull commits the merged versions of files the port changed. The fetch copies them into this repo's object store without changing any branch. Where both sides changed the same lines, git leaves conflict markers and exits with status 1; run the remaining commands anyway. `git status` lists those files.
 
-3. Resolve conflicts, keep the Claude Code names, and copy any change to `pstack/LICENSE` or `cursor-team-kit/LICENSE` into `LICENSE` or `NOTICES`.
-4. Run `claude plugin validate .`.
-5. Replace the commit and version at the top of this file, and the commit in its commands, with the new ones. This prints the commit:
+3. Read what changed in the adapter. No command above applies it, so write any new mapping into the skills and docs it affects:
+
+   ```sh
+   git -C /tmp/pstack-upstream diff 67f6abcbeaa4b549c30f7fd7074424b3f747dcab origin/main -- pstack/docs/harness/claude-code.md
+   ```
+
+4. Resolve conflicts, keep the Claude Code names, and delete the adapter line from any new skill. Point new links to `bugbot-triage.md` at `review-bot-triage.md`. Copy any change to `pstack/LICENSE` or `cursor-team-kit/LICENSE` into `LICENSE` or `NOTICES`.
+5. Run `claude plugin validate .`.
+6. Replace the commit and version at the top of this file, and the commit in its commands, with the new ones. This prints the commit:
 
    ```sh
    git -C /tmp/pstack-upstream rev-parse origin/main

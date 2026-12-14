@@ -8,7 +8,9 @@ Five places install something, or tell the agent to, so know about them first:
 - `skills/statechart/scripts/run.ts` and `lean/run.ts` ask mise to install TLC, Java or Lean when they can't find them.
 - `skills/statechart/references/render.md` tells the agent to install `pele@1.9.0` from npm, once, outside the repo.
 - The `statechart` render tests run `npm install` into `~/.cache/statechart`.
-- `skills/make-bot-ui/SKILL.md` tells the agent to run Tailscale's install script with `sudo`. The operator should do that step.
+- `skills/make-bot-ui/SKILL.md` tells the agent to run Tailscale's install script with `sudo`. In pstack-cc, installing Tailscale is the operator's step: do it yourself before you use the skill.
+
+Names such as `control-ui` are skills; type one as `/pstack-cc:control-ui`. `deslop`, `control-ui` and `control-cli` are added in a later phase, and [UPSTREAM.md](./UPSTREAM.md) names their source.
 
 "Required" means the skill or script can't do its job without the tool. Paths are relative to the repo root; `playbooks/` is short for `skills/poteto-mode/playbooks/`. Commands every Linux or macOS system has (bash, awk, curl, `top`, `df`) are left out.
 
@@ -20,7 +22,7 @@ Five places install something, or tell the agent to, so know about them first:
 | GitHub CLI (`gh`) | see the list below | Required | none pinned | [MIT](https://github.com/cli/cli/blob/trunk/LICENSE) |
 | GitHub CLI (`gh`) | `worktree-audit.sh` | Optional: without it the PR column is empty | none pinned | as above |
 | jq | `worktree-audit.sh` | Required for the PR column | none pinned | [MIT](https://github.com/jqlang/jq/blob/master/COPYING), with some bundled code under other permissive terms |
-| ripgrep (`rg`) | `worktree-audit.sh` | Required for the last-chat column | none pinned | [MIT OR Unlicense](https://github.com/BurntSushi/ripgrep/blob/master/COPYING) |
+| ripgrep (`rg`) | `worktree-audit.sh` | Required for the last-chat column, read from the transcripts in `~/.claude/projects/` | none pinned | [MIT OR Unlicense](https://github.com/BurntSushi/ripgrep/blob/master/COPYING) |
 
 Many of these never name the command; they say "commit", "diff against main" or "read the PR".
 
@@ -32,7 +34,8 @@ Many of these never name the command; they say "commit", "diff against main" or 
 - **git only**
   - Scripts: `worktree-audit.sh` (`gh` is optional there).
   - Playbooks: Pause safely, Session pickup, Worktree cleanup.
-  - Skills: `arena`, `create-formal-verification-skill`, `deslop`, `figure-it-out`, `maintain-formal-verification-skill`, `no-comments` with the `comment-sicko` agent, `no-prose`, `swarm` when it checks commits.
+  - Skills: `arena`, `create-formal-verification-skill`, `deslop`, `figure-it-out`, `maintain-formal-verification-skill`, `no-comments` with the `comment-sicko` agent, `no-prose`, `swarm`.
+  - Any skill that starts subagents: git makes the worktree for a worker that edits files, and `git status` checks that a read-only one changed nothing.
 - **`gh` only**
   - Skills: `ketchup` and `ketchup-video`, to check PR and CI state.
 
@@ -104,7 +107,7 @@ All optional. `benchmark-checklist` names the profilers as examples.
 
 | Tool | Needed by | Required? | Version | License |
 | --- | --- | --- | --- | --- |
-| Tailscale client | `make-bot-ui` | Required to reach the page from another device | none pinned | [BSD-3-Clause](https://github.com/tailscale/tailscale/blob/main/LICENSE); the macOS, iOS and Windows GUI wrappers are [not open source](https://github.com/tailscale/tailscale#other-clients) |
+| Tailscale client | `make-bot-ui` | Required to reach the page from another device; the operator installs it | none pinned | [BSD-3-Clause](https://github.com/tailscale/tailscale/blob/main/LICENSE); the macOS, iOS and Windows GUI wrappers are [not open source](https://github.com/tailscale/tailscale#other-clients) |
 | Headscale | `make-bot-ui`, as a self-hosted replacement for Tailscale's hosted control server | Optional; this project's choice, not named in the skill | none pinned | [BSD-3-Clause](https://github.com/juanfont/headscale/blob/main/LICENSE) |
 
 ## Not open source

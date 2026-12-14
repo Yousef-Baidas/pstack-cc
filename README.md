@@ -29,7 +29,7 @@ in claude code:
 /plugin install pstack-cc@pstack-cc
 ```
 
-`<owner>` is a placeholder, because pstack-cc has no github repository yet. until it does, clone or copy this folder and add it by path, as in `/plugin marketplace add /path/to/pstack-cc`. then start a new session, or run `/reload-plugins` in the open one.
+`<owner>` is a placeholder, because pstack-cc has no github repository yet. until it does, clone or copy this folder and add it by path, as in `/plugin marketplace add /path/to/pstack-cc`. then start a new session, or run `/reload-plugins` in the open one. a plugin added by path runs straight from that folder, not from the copy in `~/.claude/plugins/cache`. `claude plugin list --json` shows it as `readFromFolder`, and switching a branch or editing a file there changes the plugin in every new session.
 
 claude code prefixes plugin commands and agents with the plugin's name, so every command starts with `/pstack-cc:`.
 

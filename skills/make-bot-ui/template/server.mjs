@@ -285,7 +285,7 @@ function tailnetNode() {
 }
 
 const addresses = ["127.0.0.1"];
-if (bot.tailnet) {
+if (bot.tailnet === true) { // anything else, or nothing, stays on localhost
   const { address, name } = tailnetNode();
   addresses.push(address);
   hosts.add(`${address}:${bot.port}`);

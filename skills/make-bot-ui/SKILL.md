@@ -2,7 +2,8 @@
 name: make-bot-ui
 description: >-
   Use when building a custom UI (page, dashboard, buttons) that should wake a
-  Claude Code bot on this computer, or when exposing that UI on Tailscale.
+  Claude Code bot on this computer, or when the user wants to reach that UI from
+  another device over Tailscale.
 disable-model-invocation: true
 ---
 # How to make a bot UI
@@ -38,7 +39,7 @@ In `index.html`, put the click on the button as `data-click='{"action":"...","fi
 
 ## Start the server and probe it
 
-Set `tailnet: false` for the first start. In the UI's directory run `bun server.mjs` (or `node server.mjs`). It prints the URLs it answers on.
+`tailnet` in `bot.mjs` is `false`, so the server listens on localhost only and no other device can open the page. Leave it that way unless the user chooses otherwise below. In the UI's directory run `bun server.mjs` (or `node server.mjs`). It prints the URLs it answers on.
 
 Before you tell the user that the UI is live, probe once with `ping`, which the prompt ignores:
 
@@ -55,11 +56,13 @@ A server you start from this session stops with it. To keep the page up, give th
 
 Every accepted click is in `clicks.json`, next to the server, until a run has handled it. A click whose run failed, timed out or was cut off by a restart stays there with its error, and the next run gets it as `earlier`. A click gets two runs at most; after that it is the user's to look at. The page shows how many there are. To drop them, stop the server and remove them from `clicks`.
 
-## Put the page on the tailnet
+## Put the page on the tailnet, if the user chooses it
+
+Tailscale being online is not a reason to do this. When the user wants the page on another device, tell them first: there is no login on the page, everyone whose device can reach this computer on the tailnet can click, and a new tailnet lets every device reach every other. They can narrow that in the tailnet's access rules. Go on only after they say yes to that.
 
 Agents on this computer share one Tailscale node. Do not create a second hostname on a node that is already online.
 
-Run `tailscale status`. If it shows an online node, set `tailnet: true` and restart the server. It listens on localhost and on this computer's Tailscale address, not on `0.0.0.0`, so the local network and the internet cannot reach it. Give the user both URLs it prints:
+Run `tailscale status`. If it shows an online node and the user has said yes, set `tailnet: true` and restart the server. It listens on localhost and on this computer's Tailscale address, not on `0.0.0.0`, so the local network and the internet cannot reach it. Give the user both URLs it prints:
 
 - `http://<hostname>.<tailnet>.ts.net:<port>`
 - `http://<100.x.x.x>:<port>`
@@ -69,8 +72,6 @@ Give the URLs as printed: the server refuses the short name `http://<hostname>:<
 Probe `http://<100.x.x.x>:<port>/` and expect HTTP 200. If that works here but not from another device, a firewall or the tailnet's access rules block the port; tell the user.
 
 Use HTTP. Do not add HTTPS unless the user asks. Never use `tailscale funnel`: it puts the page on the public internet.
-
-There is no login on the page. Everyone whose device can reach this computer on the tailnet can click, and a new tailnet lets every device reach every other. Tell the user; they narrow it in the tailnet's access rules.
 
 If Tailscale is missing or logged out, the page still works on this computer. Installing it and logging in is the user's step. Never run an installer, `sudo` or `tailscale up` yourself, and do not ask for Tailscale credentials. Tell the user to:
 

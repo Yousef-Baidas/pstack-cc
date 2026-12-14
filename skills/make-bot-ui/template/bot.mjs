@@ -2,7 +2,9 @@
 // after an edit.
 export default {
   port: 8787,
-  tailnet: true, // false: this computer only
+  // false: only this computer can open the page. true opens it to every device
+  // on your tailnet that can reach this computer, and the page has no login.
+  tailnet: false,
 
   cwd: "/absolute/path/the/bot/works/in", // must not contain this folder
   model: "sonnet",

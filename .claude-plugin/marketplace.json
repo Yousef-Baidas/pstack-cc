@@ -1,0 +1,14 @@
+{
+  "name": "pstack-cc",
+  "description": "Marketplace for pstack-cc, the Claude Code port of Lauren Tan's pstack",
+  "owner": {
+    "name": "Yousef-Baidas"
+  },
+  "plugins": [
+    {
+      "name": "pstack-cc",
+      "source": "./",
+      "description": "Claude Code port of pstack, Lauren Tan's agent workflow plugin: rigorous skills, playbooks and agents that help you write less, but higher quality code."
+    }
+  ]
+}

@@ -93,10 +93,16 @@ class Guard {
       }
     }
 
+    // Only a change of folder moves ".". A "/" or "~/" elsewhere in the text does not.
+    const starts = new Set([cwd]);
+    for (const [, how, to] of plain.matchAll(/(?<![^\s;&|(])(cd|pushd|chdir|-C|--chdir|--directory)(?![^\s;&|)=])(?:[ \t=]+(?:-\S*[ \t]+)*([^\s;&|()]+))?/g))
+      for (const word of to ? braces(to).flatMap(pieces) : how === "cd" ? [homedir()] : [])
+        for (const start of [...starts]) if (starts.size < MAX_BASES) starts.add(resolve(start, word));
+
     const viaXargs = /\bxargs\b/.test(plain);
     for (const command of plain.split(/[;&|\n()\x60]+/)) {
       const changed = changedPaths(command.split(/\s+/).filter(Boolean), viaXargs).flatMap(braces).flatMap(pieces);
-      for (const word of changed) for (const base of bases) if (this.where(resolve(base, word)) !== "elsewhere") return "moves, deletes or rewrites a folder that holds";
+      for (const word of changed) for (const start of starts) if (this.where(resolve(start, word)) !== "elsewhere") return "moves, deletes or rewrites a folder that holds";
     }
     return null;
   }

@@ -44,15 +44,15 @@
     <div class="container">
       <h2 id="install">Add the plugin</h2>
       <div class="prose">
-        <p>You install pstack-cc from inside Claude Code, not from your shell. A <em>marketplace</em> is a source Claude Code can install plugins from, and pstack-cc ships its own. The README gives the usual pair of commands with <code>&lt;owner&gt;/pstack-cc</code>, but that is a placeholder: pstack-cc has no GitHub repository yet.</p>
-        <p>So for now you clone or copy the folder and add it by path. Then start a new session, or run <code>/reload-plugins</code> in the open one so it sees the new commands.</p>
+        <p>You install pstack-cc from inside Claude Code, not from your shell. A <em>marketplace</em> is a source Claude Code can install plugins from, and pstack-cc ships its own. It lives at <code>Yousef-Baidas/pstack-cc</code> on GitHub. The repository is private for now, so you need access to it; Claude Code fetches it with your own git credentials.</p>
+        <p>If you already cloned the folder, you can add it by path instead, as in <code>/plugin marketplace add /path/to/pstack-cc</code>. Then start a new session, or run <code>/reload-plugins</code> in the open one so it sees the new commands.</p>
       </div>
       <aside class="margin" aria-label="Notes">
-        <p>A plugin added by path <strong>runs straight from that folder</strong>, not from a copy in <code>~/.claude/plugins/cache</code>. Switch a branch or edit a file there, and every new session gets the change.</p>
+        <p>A plugin added by path, not from GitHub, <strong>runs straight from that folder</strong>, not from a copy in <code>~/.claude/plugins/cache</code>. Switch a branch or edit a file there, and every new session gets the change.</p>
         <p>Claude Code leaves auto-update off for third-party marketplaces. Turn it on in <code>/plugin</code>, on the marketplaces tab.</p>
       </aside>
       <figure class="prompt wide-10">
-        <pre><code><span class="cmd">/plugin marketplace add</span> /path/to/pstack-cc
+        <pre><code><span class="cmd">/plugin marketplace add</span> Yousef-Baidas/pstack-cc
 <span class="cmd">/plugin install</span> pstack-cc@pstack-cc
 <span class="cmd">/reload-plugins</span></code></pre>
         <figcaption>Typed in Claude Code. Every command the plugin adds then starts with “/pstack-cc:”, because Claude Code prefixes plugin commands with the plugin’s name.</figcaption>

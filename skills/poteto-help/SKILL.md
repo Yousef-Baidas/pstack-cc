@@ -35,7 +35,7 @@ When the model rule is missing and it matters, ask whether the user wants to pic
 
 ## Get set up
 
-1. Install with `/plugin marketplace add <owner>/pstack-cc`, then `/plugin install pstack-cc@pstack-cc`. The [README](../../README.md#install) covers `<owner>`, a local folder, and updates. When you can read this file, the plugin is already installed, so skip to step 2.
+1. Install with `/plugin marketplace add Yousef-Baidas/pstack-cc`, then `/plugin install pstack-cc@pstack-cc`. The [README](../../README.md#install) covers access to the private repository, a local folder, and updates. When you can read this file, the plugin is already installed, so skip to step 2.
 2. Run [`/pstack-cc:setup-pstack`](../setup-pstack/SKILL.md). It asks for a reasoning budget, `medium` by default, maps a model to each role, and writes a rule. The rule applies to new sessions. Then it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
 3. Start a real task with `/pstack-cc:poteto-mode`, a goal, and a check that can pass or fail.
 

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The words this course uses. Reference, pstack-cc course</title>
+<meta name="description" content="Thirty-six pstack-cc terms in alphabetical order, each defined plainly and checked against the repo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<link rel="stylesheet" href="../assets/reference.css">
+</head>
+<body class="reference">
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="../index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Course">
+      <span class="count">Reference</span>
+      <a href="../index.html#lessons">All lessons</a>
+      <a href="skills.html" rel="prev">Skills sheet</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero hero--lesson" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">The words this course uses.</h1>
+        <p class="lead">Thirty-six terms, in alphabetical order, each checked against the repo.</p>
+      </div>
+      <div class="hero-visual">
+        <div class="sheet">
+          <div class="sheet-head"><p class="title">Start with these five</p><p class="meta">The rest build on them</p></div>
+          <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Term</th><th scope="col">In one line</th></tr></thead>
+            <tbody>
+            <tr><td class="name">skill</td><td>A folder with a <code>SKILL.md</code> of instructions that Claude Code loads when a task needs it.</td></tr>
+            <tr><td class="name">playbook</td><td>The ordered steps for one kind of task, such as a bug fix.</td></tr>
+            <tr><td class="name">subagent</td><td>A second Claude started by your session, with its own context and model.</td></tr>
+            <tr><td class="name">worktree</td><td>A git feature that checks out a branch in a second folder, so parallel work does not collide with your open files.</td></tr>
+            <tr><td class="name">models file</td><td>The file <code>~/.claude/rules/pstack-models.md</code>, written by <code>setup-pstack</code>.</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="a-b">
+    <div class="container">
+      <h2 id="a-b">A and B</h2>
+      <div class="prose">
+        <p>Names for the big moves come first: the design skills, the parallel attempts, and the sessions that outlive your terminal.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Root.</strong> The background session that owns an overnight run. It can hand pull requests to owners and verifiers, which are sessions of their own.</p>
+      </aside>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">A and B</p><p class="meta">6 terms</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th><th scope="col">Source</th></tr></thead>
+          <tbody>
+            <tr><td class="name">architect</td><td>A skill that sketches two shapes for a change (types, signatures, module boundaries) before any code, then picks the one where each piece of state has one owner. It is also a role in the models file, which runs on Opus at high by default.</td><td><a href="../../../skills/architect/SKILL.md">architect skill</a></td></tr>
+            <tr><td class="name">arena</td><td>A skill that spawns several parallel candidates at the same task, picks a base, and grafts the strongest parts of the others into it. Its phases are Frame, Fan out, Cross-judge, Pick, Graft and Verify.</td><td><a href="../../../skills/arena/SKILL.md">arena skill</a></td></tr>
+            <tr><td class="name">background session</td><td>A Claude Code session that keeps running after you close the terminal, started with <code>/bg</code> or <code>claude --bg</code>. poteto-mode uses one only for work that must outlive the chat, such as the root of an overnight run.</td><td><a href="../../../skills/poteto-mode/playbooks/autonomous-run.md">Autonomous run playbook</a></td></tr>
+            <tr><td class="name"><code>/bg</code></td><td>The command you type in a running session to move it to the background. The session keeps its permission mode and its loop.</td><td><a href="../../../docs/guide/07-overnight.md">Run work while you sleep</a></td></tr>
+            <tr><td class="name">blast radius</td><td>What else a change could break, beyond its diff. The <code>blast-radius</code> skill proves the one fact the change is safe because of by running real code instead of writing it up.</td><td><a href="../../../skills/blast-radius/SKILL.md">blast-radius skill</a></td></tr>
+            <tr><td class="name">budget</td><td>The reasoning budget you pick in <code>setup-pstack</code>: small, medium or large. Medium is the default, large raises each role below high by one step, and small lowers each by one step, down to low.</td><td><a href="../../../docs/guide/01-setup.md">Set up pstack</a></td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="c-d">
+    <div class="container">
+      <h2 id="c-d">C and D</h2>
+      <div class="prose">
+        <p>The words that make a long run safe to leave. The done check is the one to learn well, so here it is as steps.</p>
+      </div>
+      <ol class="flow wide" aria-label="How a done check works">
+        <li><span class="t">You type /bg</span><span class="d">The session moves to the background.</span></li>
+        <li><span class="t">The root sets the check</span><span class="d">One command that passes only when your finish condition is true.</span></li>
+        <li class="here"><span class="t">It tries to finish</span><span class="d">A hook runs the command. It has 540 seconds, and running out counts as a failure.</span></li>
+        <li><span class="t">Pass ends it, fail returns it</span><span class="d">On a failure the root gets the output and goes back to work.</span></li>
+      </ol>
+      <aside class="margin" aria-label="Notes">
+        <p>The hook is not a guarantee. After eight blocks in a row with no tool call between them, Claude Code ends the turn anyway.</p>
+      </aside>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">C and D</p><p class="meta">8 terms</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th><th scope="col">Source</th></tr></thead>
+          <tbody>
+            <tr><td class="name">comment sicko</td><td>A read-only subagent that reviews comments and condemns workaround code. You usually reach it through <code>/pstack-cc:no-comments</code> instead of calling it directly.</td><td><a href="../../../agents/comment-sicko.md">comment-sicko agent</a></td></tr>
+            <tr><td class="name">compaction</td><td>Claude Code shrinks a long chat into a summary when it nears the context window. With the router option on, a session-start hook tells the session to read poteto-mode again afterwards.</td><td><a href="../../../hooks/session-start.sh">session-start hook</a></td></tr>
+            <tr><td class="name">context window</td><td>What a model holds in view at once: your chat, the files it read and the tool output. The guard-the-context-window principle sends bulk reading to subagents so the main chat keeps only summaries.</td><td><a href="../../../skills/principle-guard-the-context-window/SKILL.md">principle skill</a></td></tr>
+            <tr><td class="name">cross-judge</td><td>The judge in an arena: one read-only subagent that runs on the first model in the <code>arena cross-judge pool</code> line that did not write the work. The default pool is Sonnet at high, then Opus at high.</td><td><a href="../../../skills/arena/SKILL.md">arena skill</a></td></tr>
+            <tr><td class="name">decision log</td><td>A TSV file with one row per decision and the columns ts, phase, decision, why, evidence and result. Evidence is a pointer, such as a commit hash, and never a paragraph.</td><td><a href="../../../skills/show-me-your-work/SKILL.md">show-me-your-work skill</a></td></tr>
+            <tr><td class="name">delegate</td><td>A subagent that poteto-mode gives a piece of code to write. The main chat plans and reviews, and the delegate works in its own worktree.</td><td><a href="../../../skills/poteto-mode/SKILL.md">poteto-mode skill</a></td></tr>
+            <tr><td class="name">deslop</td><td>A skill that removes AI-generated slop from the branch’s diff before you commit, such as narrating comments, needless guards, odd casts and deep nesting. It changes no behavior.</td><td><a href="../../../skills/deslop/SKILL.md">deslop skill</a></td></tr>
+            <tr><td class="name">done check</td><td>One command that passes only when your finish condition is true. When a background root tries to finish, a hook runs it and sends the root back to work if it fails.</td><td><a href="../../../skills/poteto-mode/playbooks/autonomous-run.md">Autonomous run playbook</a></td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="e-i">
+    <div class="container">
+      <h2 id="e-i">E to I</h2>
+      <div class="prose">
+        <p>Models and how hard they think. The three words here, effort, inherit and fable, are all settings you can read in the models file.</p>
+      </div>
+      <div class="well wide-10">
+        <p><strong>Pitfall.</strong> Do not turn effort up everywhere to get better work. Higher effort is not better by default, so use high only for review, security and design.</p>
+      </div>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">E to I</p><p class="meta">6 terms</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th><th scope="col">Source</th></tr></thead>
+          <tbody>
+            <tr><td class="name">effort</td><td>How hard a model reasons on a call: low, medium or high. No pstack role runs above high, and higher is not better by default.</td><td><a href="../../../skills/poteto-mode/SKILL.md">poteto-mode skill</a></td></tr>
+            <tr><td class="name">fable</td><td>A Claude model pstack keeps for special cases. It runs only when you name it, for a task or on a role’s line, or after two Opus runs of the same brief fail their check. Difficulty alone never qualifies.</td><td><a href="../../../skills/poteto-mode/SKILL.md">poteto-mode skill</a></td></tr>
+            <tr><td class="name">figure-it-out</td><td>A skill that designs an auditable playbook when no narrower one fits. poteto-mode sends large, cross-cutting or unattended work there, and it wires in the decision log.</td><td><a href="../../../skills/figure-it-out/SKILL.md">figure-it-out skill</a></td></tr>
+            <tr><td class="name">formal verification skill</td><td>A project-local skill, generated by <code>create-formal-verification-skill</code>, that checks one key property of your code in every case within a stated scope. It suits concurrency, retries, state machines and parsers.</td><td><a href="../../../skills/create-formal-verification-skill/SKILL.md">create-formal-verification-skill</a></td></tr>
+            <tr><td class="name">inherit</td><td>A value you can give a role in the models file. The role then runs on your session’s own model, because pstack leaves out the subagent’s model and effort.</td><td><a href="../../../docs/guide/01-setup.md">Set up pstack</a></td></tr>
+            <tr><td class="name">interrogate</td><td>A skill where adversaries try to break a diff or a design, and a finding survives only when a run proves it. It reports the findings and applies no fixes.</td><td><a href="../../../skills/interrogate/SKILL.md">interrogate skill</a></td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="l-p">
+    <div class="container">
+      <h2 id="l-p">L to P</h2>
+      <div class="prose">
+        <p>The plumbing: the models file, the panels it describes, and the playbooks poteto-mode chooses from. Each line in the file names a role, then a model and an effort.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>A role with no line keeps its default. To restore a default, delete that role’s line.</p>
+        <p>Both <code>poteto-mode</code> and <code>poteto-agent</code> read the same <code>SKILL.md</code>. The agent is only the wrapper for delegates.</p>
+      </aside>
+      <figure class="prompt wide-10">
+        <pre><code>bug-fix: opus medium
+readers: sonnet low
+arena runners: opus high, sonnet high</code></pre>
+        <figcaption>Three role lines from the defaults. The comma list on the last one is a panel of two.</figcaption>
+      </figure>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">L to P</p><p class="meta">8 terms</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th><th scope="col">Source</th></tr></thead>
+          <tbody>
+            <tr><td class="name"><code>/loop</code></td><td>Claude Code’s built-in way to wake a session on a heartbeat or an event. It is not a pstack skill, and it fires only while its session is running.</td><td><a href="../../../docs/guide/07-overnight.md">Run work while you sleep</a></td></tr>
+            <tr><td class="name">models file</td><td>The file <code>~/.claude/rules/pstack-models.md</code>, written by <code>setup-pstack</code>. It has one line per role, and Claude Code loads it into every new session. A role with no line keeps its default.</td><td><a href="../../../skills/setup-pstack/SKILL.md">setup-pstack skill</a></td></tr>
+            <tr><td class="name">panel</td><td>A role whose line lists several models. One subagent runs per entry, so the list’s length is the panel’s size. The arena runners and interrogate reviewers default to Opus and Sonnet, both at high.</td><td><a href="../../../docs/guide/01-setup.md">Set up pstack</a></td></tr>
+            <tr><td class="name">playbook</td><td>The ordered steps for one kind of task, such as a bug fix. There are 22, and poteto-mode copies the matching one’s steps into the todo list word for word.</td><td><a href="../../../skills/poteto-mode/playbooks/">playbooks folder</a></td></tr>
+            <tr><td class="name">poteto-agent</td><td>The agent type for delegates spawned during a poteto-mode run. It defaults to Opus at medium, runs in its own worktree, and reads poteto-mode’s skill file in full before any work.</td><td><a href="../../../agents/poteto-agent.md">poteto-agent</a></td></tr>
+            <tr><td class="name">poteto-mode</td><td>The front-door skill. You give it a task, and it picks a playbook, runs the other skills as steps need them, and shows evidence before it says done.</td><td><a href="../../../skills/poteto-mode/SKILL.md">poteto-mode skill</a></td></tr>
+            <tr><td class="name">principle</td><td>One of 24 short skills, each holding one rule, such as <code>prove-it-works</code>. Saying a name mid-task steers the agent.</td><td><a href="../../../README.md#principles">README, principles</a></td></tr>
+            <tr><td class="name">pstack-run</td><td>The script inside poteto-mode that starts, continues and tracks background sessions and sets the done check. It needs Bun, a folder you have trusted, and this plugin loaded in the new session.</td><td><a href="../../../skills/poteto-mode/SKILL.md">poteto-mode skill</a></td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="r-w">
+    <div class="container">
+      <h2 id="r-w">R to W</h2>
+      <div class="prose">
+        <p>The last group covers the router, the vocabulary of cleaning, and the two ideas behind parallel work: the subagent and the worktree.</p>
+      </div>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">R to W</p><p class="meta">8 terms</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th><th scope="col">Source</th></tr></thead>
+          <tbody>
+            <tr><td class="name">router option</td><td>A plugin setting titled “Keep poteto-mode on”. When on, every new session is told to read poteto-mode before its first task, so you stop typing the command. It is off by default, and it spends tokens at the start of every session.</td><td><a href="../../../.claude-plugin/plugin.json">plugin.json</a></td></tr>
+            <tr><td class="name">skill</td><td>A folder with a <code>SKILL.md</code> of instructions that Claude Code loads when a task needs it. You run a pstack skill with <code>/pstack-cc:</code> and its name.</td><td><a href="../../../README.md#skills">README, skills</a></td></tr>
+            <tr><td class="name">slop</td><td>Lauren Tan’s word for low-quality AI output. The README’s opening says “ai writes too much slop code”, and pstack exists to write less, better code.</td><td><a href="../../../README.md">pstack-cc README</a></td></tr>
+            <tr><td class="name">subagent</td><td>A second Claude started by your session, with its own context and model. It does a task and reports back.</td><td><a href="../../../skills/poteto-mode/SKILL.md">poteto-mode skill</a></td></tr>
+            <tr><td class="name">swarm</td><td>A skill that fans N workers out across slices or race arms, waits for all of them and returns one report. Each worker reports PASS, ISSUES or BLOCKED.</td><td><a href="../../../skills/swarm/SKILL.md">swarm skill</a></td></tr>
+            <tr><td class="name">unslop</td><td>A skill that cuts AI tells from any writing, such as vague attributions, “serves as” for “is”, and forced groups of three. poteto-mode applies it to its own replies.</td><td><a href="../../../skills/unslop/SKILL.md">unslop skill</a></td></tr>
+            <tr><td class="name">verification skill</td><td>A project-local skill, saved as <code>.claude/skills/verify-&lt;app&gt;/</code>, that teaches agents to drive your app the way a user does. <code>create-verification-skill</code> generates it and proves it works once.</td><td><a href="../../../skills/create-verification-skill/SKILL.md">create-verification-skill</a></td></tr>
+            <tr><td class="name">worktree</td><td>A git feature that checks out a branch in a second folder, so parallel work does not collide with your open files. A delegate’s worktree starts from the remote’s default branch and has none of your uncommitted changes.</td><td><a href="../../../agents/poteto-agent.md">poteto-agent</a></td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="keep" aria-label="The one thing to keep">
+  <div class="container">
+    <p class="statement">Most of these words name a file you can open.</p>
+  </div>
+</section>
+
+<section class="next" aria-label="What next">
+  <div class="container">
+    <a class="next-link" href="../index.html"><span class="k">Back to</span><span class="t">The course home</span></a>
+    <div class="sources">
+      <p><strong>Start here.</strong> New to all this? Begin with <a href="../lessons/0001-what-pstack-cc-is.html">lesson 1, What pstack-cc is</a>.</p>
+      <p><strong>Primary source.</strong> The <a href="../../../README.md">pstack-cc README</a>, the <a href="../../guide/README.md">pstack guide</a>, and the file linked in each row above.</p>
+      <p><strong>Ask.</strong> Anything unclear here, ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with your question.</p>
+    </div>
+  </div>
+</section>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

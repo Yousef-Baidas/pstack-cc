@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The ideas underneath. Lesson 8, pstack-cc course</title>
+<meta name="description" content="Lauren Tan’s seven layers, the correction ladder, and the principles pstack-cc runs on.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="../index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Lessons">
+      <span class="count">Lesson 8 of 9</span>
+      <a href="../index.html#lessons">All lessons</a>
+      <a href="0007-long-runs.html" rel="prev">Prev</a>
+      <a href="0009-a-whole-project.html" rel="next">Next</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero hero--lesson" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">Put each rule in the highest layer.</h1>
+        <p class="lead">The ideas behind pstack, and where each one lives.</p>
+      </div>
+      <div class="hero-visual">
+        <div class="parts-map" role="list" aria-label="The ideas in numbers">
+          <div role="listitem"><span class="n">2</span><span class="t">Starting facts</span><p>Let the agent verify its work. Your codebase is memory.</p></div>
+          <div role="listitem"><span class="n">7</span><span class="t">Layers</span><p>Places a rule can live, from code shape down to agent judgment.</p></div>
+          <div role="listitem"><span class="n">4</span><span class="t">Rungs</span><p>Where a repeated correction goes, best first.</p></div>
+          <div role="listitem"><span class="n">24</span><span class="t">Principles</span><p>Named rules you say to steer a run.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="facts">
+    <div class="container">
+      <h2 id="facts">Two facts to start from</h2>
+      <div class="prose">
+        <p>Lesson one gave you Lauren’s headline: <strong>“If you want to go fast, go deep first.”</strong> Everything else in pstack grows out of two facts Lauren posted as the things to know “to cut through all the noise”:</p>
+        <ol>
+          <li>“you need to give your agent a way to verify its own work”</li>
+          <li>“your codebase is memory”</li>
+        </ol>
+        <p>The first is why pstack keeps asking for evidence. The second needs a word. An agent starts each task with an empty context window, the working memory it reads and writes in. What it does know is the code it opens, and it copies the nearest example. So a bad pattern in your repo spreads, and a good shape in your repo teaches without a word of instruction.</p>
+        <p>Lauren puts it plainly: “every nit and every annoyance you’ve ever seen … needs to turn into a constraint, or the agents will just keep repeating those same mistakes like a virus in your code.”</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>“the best memory is the one you didn’t need because the codebase already reflects it.” Lauren Tan, on X.</p>
+        <p>This is also why pstack bans most code comments. In Lauren’s words, “agents love copying what already exists”, including a wrong comment. Lesson six covers <code>no-comments</code>.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="layers">
+    <div class="container">
+      <h2 id="layers">Seven layers, highest first</h2>
+      <div class="prose">
+        <p>In December 2026 Lauren listed seven layers, drawn from their talk “All Code Is Slop (Except Mine)”. Each layer is a place a rule can live. The rule: put each check in the highest layer that can hold it, and leave agent judgment for what nothing above can decide. Higher layers are cheaper, because a type error or a failing lint costs no tokens and gives the same answer every time.</p>
+      </div>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">The seven layers, and the pstack-cc parts that sit on each</p><p class="meta">Layer names are Lauren’s</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Layer</th><th scope="col">What it holds</th><th scope="col">pstack-cc parts</th></tr></thead>
+          <tbody>
+            <tr class="pointed"><td class="name">1. Codebase shape</td><td>“the right thing is the easy thing”: types that make illegal states unrepresentable, deep modules, dead code deleted so agents can’t copy it.</td><td><code>architect</code>, Foundational Thinking, Model the Domain, Type System Discipline, Subtract Before You Add</td></tr>
+            <tr><td class="name">2. Static analysis</td><td>Type checks, custom lint rules, formatters, import-boundary checks.</td><td><code>correct</code>, which writes a lint whose error names the fix; <code>no-comments</code></td></tr>
+            <tr><td class="name">3. Testing</td><td>Integration and end-to-end tests over unit tests, plus golden, property and mutation tests.</td><td><code>tdd</code>, Test Behavior Not Implementation, Prove It Works</td></tr>
+            <tr><td class="name">4. Formal methods</td><td>Proof that behavior holds on all inputs: TLA+, Lean, SMT solvers.</td><td><code>create-formal-verification-skill</code>, <code>statechart</code></td></tr>
+            <tr><td class="name">5. Runtime</td><td>Assertions, simulation, record and replay, observability, canaries.</td><td><code>show-me-your-work</code>, <code>benchmark-checklist</code>, Make Operations Idempotent, Explain the Number</td></tr>
+            <tr><td class="name">6. Feedback loop</td><td>CI gates, sandboxed environments, fast test loops, evals. What makes the layers above usable by agents.</td><td><code>create-verification-skill</code>, a worktree per agent, the Eval playbook</td></tr>
+            <tr><td class="name">7. Agent judgment</td><td>Rules, skills, prompts and code review, only for things no tool above can decide.</td><td>The 24 principles, <code>no-prose</code>, <code>reflect</code>, <code>automate-me</code></td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="ladder">
+    <div class="container">
+      <h2 id="ladder">Every correction climbs a ladder</h2>
+      <div class="prose">
+        <p>The layers say where a rule lives. The ladder says what to do the moment you correct an agent: think about how to remove that correction for good. Lauren’s order of value, which <code>/pstack-cc:correct</code> follows:</p>
+      </div>
+      <ol class="flow wide" aria-label="Where a repeated mistake gets fixed, best first">
+        <li class="here"><span class="t">Make it impossible</span><span class="d">Architecture or a better data structure. One owner per piece of state.</span></li>
+        <li><span class="t">Block it</span><span class="d">A type, or a lint or CI check whose error names the fix. CI is the checks that run on every push.</span></li>
+        <li><span class="t">Catch it</span><span class="d">A test that fails when the behavior breaks.</span></li>
+        <li><span class="t">Write it down</span><span class="d">A doc or agent rule. Last, because nothing fails when an agent skips it.</span></li>
+      </ol>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:correct</span> agents keep calling the database client directly instead of going through the repository layer</code></pre>
+        <figcaption>From the guide. It groups past mistakes into classes, fixes each at the highest rung that works, and proves the new check fails on a real past mistake.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="names">
+    <div class="container">
+      <h2 id="names">Principles are words you say</h2>
+      <div class="prose">
+        <p>The 24 principles are layer seven, written down once so you never have to explain them again. poteto-mode reads their index at the start of every multi-step task. You don’t call them. You say a name mid-task, and the agent applies the whole rule behind it:</p>
+        <ul>
+          <li><strong>Core, ten of them.</strong> How much to build and when to rethink, like Laziness Protocol and Subtract Before You Add.</li>
+          <li><strong>Architecture, six.</strong> Where state and validation live, like Boundary Discipline.</li>
+          <li><strong>Verification, five.</strong> What counts as proof, like Prove It Works and Fix Root Causes.</li>
+          <li><strong>Delegation, two, and one meta.</strong> Guard the Context Window, Never Block on the Human, and Encode Lessons in Structure, which turns advice you repeated twice into a check.</li>
+        </ul>
+        <p>The agent has to say which decision each principle changed. A principle named with no decision behind it was named, not applied.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>Don’t memorize the list. The guide’s advice: skim it, then come back when you catch the agent doing something a name would have prevented.</p>      </aside>
+      <figure class="prompt wide-10">
+        <pre><code>apply <span class="cmd">prove it works</span>. run the real import flow and show me the written records.</code></pre>
+        <figcaption>A steering line from the guide. The agent claimed success because the build passed; one name sends it back to the real result.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="measure">
+    <div class="container">
+      <h2 id="measure">Measure the rules you keep</h2>
+      <div class="prose">
+        <p>Layer seven is the one place Lauren asks for experiments. Rules and skills “need to be eval-ed so you can rigorously confirm if they actually improve outcomes or not.” For a new setup they would “start with 0 skills” and watch how agents do.</p>
+        <p>pstack-cc gives you two tools for this. The Eval playbook runs the same task with and without a skill change. The candidate agents never hear the word “eval”, because an agent that knows it is tested behaves differently, and one judge scores every output under neutral labels. <code>/pstack-cc:no-prose</code> goes the other way: it turns what it can in your <code>CLAUDE.md</code> and rules into code, types, lints or tests, and deletes text that fails a blind test.</p>
+      </div>
+      <div class="well wide-10">
+        <p><strong>Pitfall.</strong> Editing a skill mid-task because it misbehaved. A fix written from one bad session tends to fit that session only. Fix it in its own pull request, and ask for the eval in the same prompt, so the change is tested before it reaches every later session.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="keep" aria-label="The one thing to keep">
+  <div class="container">
+    <p class="statement">If a check can catch it, don’t write a rule for it.</p>
+  </div>
+</section>
+
+<section class="next" aria-label="What next">
+  <div class="container">
+    <a class="next-link" href="0009-a-whole-project.html"><span class="k">Next, lesson 9</span><span class="t">A whole project, in order</span></a>
+    <div class="sources">
+      <p><strong>Primary source.</strong> The guide pages <a href="../../guide/08-principles.md">Steer with principle names</a> and <a href="../../guide/09-make-it-yours.md">Make it yours</a>, with the <a href="../../../skills/correct/SKILL.md">correct skill</a>. The repo’s <a href="../../research/poteto-principles-vs-pstack-cc.md">research note on Lauren’s principles</a> collects the posts quoted here.</p>
+      <p><strong>Lauren’s posts.</strong> <a href="https://x.com/poteto/status/2130046873268334977">The seven layers</a>, <a href="https://x.com/poteto/status/2089067865098113024">the correction ladder</a>, <a href="https://x.com/poteto/status/2111133080526495985">the inverse pyramid</a>, <a href="https://x.com/poteto/status/2109699980248408574">verify, and codebase as memory</a>, <a href="https://x.com/poteto/status/2094287476840124811">the best memory</a>, <a href="https://x.com/poteto/status/2110149626133438732">banning comments</a>, <a href="https://x.com/poteto/status/2093182292915298366">start with 0 skills</a>, <a href="https://x.com/poteto/status/2118416074601545968">layering and formal methods</a>, <a href="https://x.com/poteto/status/2129498256610832769">deterministic guardrails</a>.</p>
+      <p><strong>Ask.</strong> Anything unclear here, ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with your question.</p>
+    </div>
+  </div>
+</section>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

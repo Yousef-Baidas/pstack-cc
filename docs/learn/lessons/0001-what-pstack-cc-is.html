@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What pstack-cc is. Lesson 1, pstack-cc course</title>
+<meta name="description" content="The idea behind pstack-cc, and the four kinds of parts it ships.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="../index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Lessons">
+      <span class="count">Lesson 1 of 9</span>
+      <a href="../index.html#lessons">All lessons</a>
+      <a href="0002-install-and-models.html" rel="next">Next</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero hero--lesson" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">One plugin, four kinds of parts.</h1>
+        <p class="lead">pstack-cc gives Claude Code the habits of a careful engineering team.</p>
+      </div>
+      <div class="hero-visual">
+        <div class="parts-map" role="list" aria-label="What pstack-cc ships">
+          <div role="listitem"><span class="n">40</span><span class="t">Skills</span><p>Instructions Claude loads when a task needs them.</p></div>
+          <div role="listitem"><span class="n">22</span><span class="t">Playbooks</span><p>Step lists for a kind of task, like a bug fix.</p></div>
+          <div role="listitem"><span class="n">24</span><span class="t">Principles</span><p>Named rules you can say to steer the agent.</p></div>
+          <div role="listitem"><span class="n">2</span><span class="t">Agents</span><p>Subagent types that do delegated work.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="why">
+    <div class="container">
+      <h2 id="why">Why it exists</h2>
+      <div class="prose">
+        <p>Lauren Tan wrote pstack for their own work at Cursor. Their starting complaint is one most people who use coding agents share: agents write a lot of code, and much of it is slop. Their answer is not to write more, faster. It is the opposite:</p>
+        <p><strong>“If you want to go fast, go deep first.”</strong> One agent that follows real engineering rules, and proves its work, is worth more than twenty that guess.</p>
+        <p>The second half of the idea is what Lauren calls <em>fearless parallelism</em>. Once you trust a single agent to write good, verifiable code, you can run several of them at once without babysitting each one. Depth comes first; speed is what depth buys you.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Lauren Tan</strong>, known online as poteto, has worked at Meta, Netflix and Cursor, and is on the React core team, where they work on React Compiler.</p>
+        <p>pstack-cc is a port. The original pstack is a Cursor plugin; this copy runs the same skills on Claude Code features and Claude models. <code>UPSTREAM.md</code> records the exact version it came from.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="parts">
+    <div class="container">
+      <h2 id="parts">The four kinds of parts</h2>
+      <div class="prose">
+        <p>A Claude Code plugin is a folder of files Claude Code knows how to load. pstack-cc’s folder holds four kinds of things that matter to you:</p>
+        <ul>
+          <li><strong>Skills.</strong> Each is a <code>SKILL.md</code> file of instructions. You call one with <code>/pstack-cc:</code> and its name, such as <code>/pstack-cc:architect</code>, or another skill calls it for you.</li>
+          <li><strong>Playbooks.</strong> These live inside the poteto-mode skill. Each is the ordered steps for one kind of task: bug fix, feature, refactoring, investigation, and eighteen more.</li>
+          <li><strong>Principles.</strong> Twenty-four short skills with names like <code>prove-it-works</code> and <code>subtract-before-you-add</code>. Saying a name mid-task redirects the agent.</li>
+          <li><strong>Agents.</strong> <code>poteto-agent</code> is the worker a run hands code to, in its own git worktree. <code>comment-sicko</code> hunts useless comments.</li>
+        </ul>
+        <p>Around those sit a models file that says which Claude model each role uses, two hooks, and a script for long background runs. Lessons two and seven cover them.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Skill</strong> is Claude Code’s own word. A skill’s short description is always visible to Claude; the full file is read only when it is used, so forty skills cost little until one runs.</p>
+        <p><strong>Subagent</strong> means a second Claude, started by your session with its own context and model, which reports back when done.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="door">
+    <div class="container">
+      <h2 id="door">You only need one command</h2>
+      <div class="prose">
+        <p>Most of those forty skills you will never type. The front door is <code>/pstack-cc:poteto-mode</code>. You give it a task in plain words, and it does the routing:</p>
+      </div>
+      <ol class="flow wide" aria-label="What poteto-mode does with a prompt">
+        <li><span class="t">You say the goal</span><span class="d">In your own words, with how you will know it is done.</span></li>
+        <li><span class="t">It picks a playbook</span><span class="d">Bug fix, feature, investigation, or one of the others.</span></li>
+        <li class="here"><span class="t">It copies the steps</span><span class="d">The playbook’s steps become the session’s todo list, word for word.</span></li>
+        <li><span class="t">It calls skills</span><span class="d">Each step pulls in <code>architect</code>, <code>tdd</code> or whatever it needs.</span></li>
+        <li><span class="t">It shows evidence</span><span class="d">Real output, numbers or a recording, not “should work”.</span></li>
+      </ol>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:poteto-mode</span> the export writes duplicate rows when a retry lands mid-run. repro first, then fix and verify.</code></pre>
+        <figcaption>The guide’s own first example. “repro first” and a checkable result are all the routing it needs.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="diff">
+    <div class="container">
+      <h2 id="diff">What changes in a session</h2>
+      <div class="sheet wide-10">
+        <div class="sheet-head"><p class="title">Plain session against a poteto-mode session</p><p class="meta">Same Claude Code, different habits</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Moment</th><th scope="col">Plain session</th><th scope="col">With poteto-mode</th></tr></thead>
+          <tbody>
+            <tr><td class="name">Before code</td><td>Starts editing the files it thinks matter.</td><td>Traces the subsystem; runs <code>architect</code> for the shape when the change crosses boundaries.</td></tr>
+            <tr><td class="name">Writing code</td><td>The main chat writes it.</td><td>The main chat plans and reviews; a subagent on your chosen model writes it.</td></tr>
+            <tr><td class="name">A bug</td><td>Patches what looks wrong.</td><td>Reproduces it first, finds the cause, and lands the failing repro before the fix.</td></tr>
+            <tr class="pointed"><td class="name">Done</td><td>“It compiles and the tests pass.”</td><td>Checked on the surface the user sees, with the output pasted.</td></tr>
+            <tr><td class="name">After</td><td>Hands back the diff.</td><td>Cleans it, then opens a pull request from small ordered commits.</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="keep" aria-label="The one thing to keep">
+  <div class="container">
+    <p class="statement">Go deep with one agent first. Speed comes from trusting it.</p>
+  </div>
+</section>
+
+<section class="next" aria-label="What next">
+  <div class="container">
+    <a class="next-link" href="0002-install-and-models.html"><span class="k">Next, lesson 2</span><span class="t">Install it, then pick models</span></a>
+    <div class="sources">
+      <p><strong>Primary source.</strong> Lauren’s introduction at the top of the <a href="../../../README.md">pstack-cc README</a>, then the <a href="../../guide/README.md">pstack guide’s opening page</a>.</p>
+      <p><strong>Ask.</strong> Anything unclear here, ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with your question.</p>
+    </div>
+  </div>
+</section>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

@@ -7,14 +7,14 @@ In this page you install the plugin, pick which models pstack uses, and run your
 In a Claude Code session, run:
 
 ```text
-/plugin marketplace add <owner>/pstack-cc
+/plugin marketplace add Yousef-Baidas/pstack-cc
 ```
 
 ```text
 /plugin install pstack-cc@pstack-cc
 ```
 
-The [README](../../README.md#install) covers `<owner>`, installing from a local folder, and updates. Then start a new session, or run `/reload-plugins` in the open one.
+The [README](../../README.md#install) covers access to the private repository, installing from a local folder, and updates. Then start a new session, or run `/reload-plugins` in the open one.
 
 Claude Code prefixes plugin commands with the plugin's name, so every command in this guide starts with `/pstack-cc:`.
 

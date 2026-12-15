@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Understand, then design. Lesson 4, pstack-cc course</title>
+<meta name="description" content="The four reading skills, then architect, arena, interrogate and prototypes for design.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="../index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Lessons">
+      <span class="count">Lesson 4 of 9</span>
+      <a href="../index.html#lessons">All lessons</a>
+      <a href="0003-say-the-goal.html" rel="prev">Prev</a>
+      <a href="0005-build-in-parallel.html" rel="next">Next</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero hero--lesson" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">Understand, then design.</h1>
+        <p class="lead">Read before you write, and never keep the first design.</p>
+      </div>
+      <div class="hero-visual">
+        <div class="parts-map" role="list" aria-label="This lesson in numbers">
+          <div role="listitem"><span class="n">4</span><span class="t">Reading skills</span><p><code>how</code>, <code>why</code>, <code>teach</code> and <code>recall</code>.</p></div>
+          <div role="listitem"><span class="n">2</span><span class="t">Shapes</span><p>Sketched by <code>architect</code> before it picks one.</p></div>
+          <div role="listitem"><span class="n">6</span><span class="t">Arena phases</span><p>From one brief to a verified merged result.</p></div>
+          <div role="listitem"><span class="n">1</span><span class="t">Owner per state</span><p>What <code>architect</code> picks for each piece of state.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="ways">
+    <div class="container">
+      <h2 id="ways">Four ways into code you don’t know</h2>
+      <div class="prose">
+        <p>An agent fails in one of two ways: it misreads what you want, or it lacks the context to do the work right. Lesson 3 handled the first. For the second, pstack-cc has four reading skills. Each makes the agent explain the code in words you can check, which is how you supervise an agent that may know the code better than you do.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Read-only.</strong> <code>how</code> starts one Explore subagent, a reader that may not edit files, and checks <code>git status</code> when it returns.</p>
+      </aside>
+      <div class="sheet wide-10">
+        <div class="sheet-head"><p class="title">The four reading skills</p><p class="meta">What each one reads, and what you get back</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Skill</th><th scope="col">Answers</th><th scope="col">Reads</th><th scope="col">You get</th></tr></thead>
+          <tbody>
+            <tr><td class="name"><code>how</code></td><td>How does this work now?</td><td>The code</td><td>The runtime flow, key types and non-obvious parts, pitched at a senior engineer new to the area.</td></tr>
+            <tr><td class="name"><code>why</code></td><td>Why is it shaped this way?</td><td>Commits and PR discussions</td><td>What the authors wrote, cited, with guesses marked as guesses.</td></tr>
+            <tr class="pointed"><td class="name"><code>teach</code></td><td>Help me really understand it.</td><td>Runs <code>how</code> and <code>why</code></td><td>One plain explanation that builds up diagram by diagram.</td></tr>
+            <tr><td class="name"><span class="nobr"><code>recall</code></span></td><td>Where did I leave off?</td><td>Your recent chats, plus issues and prior fixes</td><td>A short brief: where things stand, the recurring problems, the next move.</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="findings">
+    <div class="container">
+      <h2 id="findings">Ask for findings, not a fix</h2>
+      <div class="prose">
+        <p>When you don’t know the cause yet, say so, and say you want no code changed. That phrase routes poteto-mode to the Investigation playbook, which traces the code and returns a cited explanation. Asking what data it used makes the agent keep its evidence apart from its guesses.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>For a choice between options, you get a recommendation and a trade-offs table instead.</p>
+      </aside>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:poteto-mode</span> investigate why background jobs time out every few hours. give me what we know, what data you used, and your best hypotheses. don’t change any code yet.</code></pre>
+        <figcaption>From the guide. Start any fix as a new task.</figcaption>
+      </figure>
+      <div class="prose">
+        <p>With <code>teach</code>, the guide suggests a “convince me” framing, which turns a tour into an argument you can test:</p>
+      </div>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:teach</span> me how this PR changes retries. convince me it fixes the cause and not the symptom.</code></pre>
+        <figcaption>It works on the agent’s own choices too: ask why it built something this way and not another.</figcaption>
+      </figure>
+      <div class="well wide-10">
+        <p><strong>Pitfall.</strong> <code>recall</code> loads context from your recent chats in general. It is not how you resume one specific chat. To take over a half-done branch, ask poteto-mode to take it over, which routes to the Session pickup playbook.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="shape">
+    <div class="container">
+      <h2 id="shape">Settle the shape with architect</h2>
+      <div class="prose">
+        <p>One attempt at a hard design locks in the first shape the model thought of. <code>/pstack-cc:architect</code> works against that before any code exists.</p>
+        <p>It traces every system the change touches. Then it sketches two different shapes, each with types, function signatures and module boundaries, and picks the one where each piece of state has one owner, each task has one way to do it, and callers need to know least. If the same workaround keeps coming back during the build, it redesigns instead of patching.</p>
+        <p>poteto-mode runs it on its own when a change crosses boundaries. Type it yourself when you want to see the design before any code.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Module boundary</strong> means where one part of the code stops and another starts, and what passes between them.</p>
+        <p>For a large or contested design, <code>architect</code> runs <code>arena</code> instead of sketching alone.</p>
+      </aside>
+      <figure class="photo wide-10">
+        <img src="../../guide/images/design.jpg" alt="Three robots build competing bridge models under signs for architect, arena and interrogate, while a person and a robot holding a Break it sign look on." width="1200" height="800" loading="lazy">
+        <figcaption>Several attempts at one brief, and a skeptical judge. Illustration from Lauren Tan’s pstack guide.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="arena">
+    <div class="container">
+      <h2 id="arena">Arena builds several, interrogate breaks one</h2>
+      <div class="prose">
+        <p><code>/pstack-cc:arena</code> gives the same brief to several subagents at once, each writing into its own git worktree, a separate checkout of the repo that lesson 5 explains. A judge with a fresh context, on a different model from the author’s, scores each candidate against a rubric. Then the coordinator picks a base and grafts in the best ideas from the others.</p>
+      </div>
+      <ol class="flow wide" aria-label="The six phases of arena">
+        <li><span class="t">Frame</span><span class="d">One prompt, and three to six criteria.</span></li>
+        <li><span class="t">Fan out</span><span class="d">All start at once, apart.</span></li>
+        <li><span class="t">Cross-judge</span><span class="d">A judge on another model scores them blind.</span></li>
+        <li class="here"><span class="t">Pick</span><span class="d">The base easiest to extend.</span></li>
+        <li><span class="t">Graft</span><span class="d">Fold the best parts of the losers in by hand.</span></li>
+        <li><span class="t">Verify</span><span class="d">Prove the merged result works.</span></li>
+      </ol>
+      <div class="prose">
+        <p><code>/pstack-cc:interrogate</code> is the opposite move. It sends adversaries at a finished change, each told to break it with a real run, such as a failing test or a repro script. A finding survives only when rerunning its command shows a failure. It reports, and fixes nothing.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>If every candidate lands on the same shape, that is strong agreement. If they diverge wildly, the brief was unclear, and arena reframes it.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="ladder">
+    <div class="container">
+      <h2 id="ladder">Prototype, then decide how much design</h2>
+      <div class="prose">
+        <p>When running something can answer a question, build it instead of debating. The Prototype playbook makes throwaway variants in a scratch folder behind one switcher, and captures screenshots or timings. You keep the decision, not the code.</p>
+        <p>Most changes need none of this. The guide gives a ladder:</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>poteto-mode already applies this ladder. Type these skills to get more or less scrutiny than its default.</p>
+      </aside>
+      <div class="sheet wide-10">
+        <div class="sheet-head"><p class="title">How much design a task deserves</p><p class="meta">From the guide’s design chapter</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">The task</th><th scope="col">Reach for</th></tr></thead>
+          <tbody>
+            <tr><td class="name">A small finished change you’re unsure about</td><td><code>interrogate</code> alone</td></tr>
+            <tr><td class="name">Crosses function boundaries or moves ownership</td><td><code>architect</code>, which brings <code>arena</code> when the design is large</td></tr>
+            <tr><td class="name">One standalone choice: a name, a format, an algorithm</td><td><code>arena</code> directly</td></tr>
+                        <tr class="pointed"><td class="name">Contested and expensive to reverse</td><td><code>architect</code>, then <code>interrogate</code> before shipping</td></tr>
+            <tr><td class="name">Spans several PRs</td><td>A written plan, after the design settles</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="prose">
+        <p>pstack has no planning skill, on purpose. Settle the open questions with code first, then ask for the plan.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<section class="keep" aria-label="The one thing to keep">
+  <div class="container">
+    <p class="statement">Trace the code before you change it, and test a design with code before you trust it.</p>
+  </div>
+</section>
+
+<section class="next" aria-label="What next">
+  <div class="container">
+    <a class="next-link" href="0005-build-in-parallel.html"><span class="k">Next, lesson 5</span><span class="t">Build in parallel</span></a>
+    <div class="sources">
+      <p><strong>Primary source.</strong> The guide’s chapters <a href="../../guide/03-understand.md">Understand the code</a> and <a href="../../guide/04-design.md">Design before you write code</a>, then the skill files for <a href="../../../skills/how/SKILL.md">how</a>, <a href="../../../skills/why/SKILL.md">why</a>, <a href="../../../skills/teach/SKILL.md">teach</a>, <a href="../../../skills/recall/SKILL.md">recall</a>, <a href="../../../skills/architect/SKILL.md">architect</a>, <a href="../../../skills/arena/SKILL.md">arena</a>, <a href="../../../skills/interrogate/SKILL.md">interrogate</a> and the <a href="../../../skills/poteto-mode/playbooks/prototype.md">Prototype playbook</a>.</p>
+      <p><strong>Ask.</strong> Anything unclear here, ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with your question.</p>
+    </div>
+  </div>
+</section>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

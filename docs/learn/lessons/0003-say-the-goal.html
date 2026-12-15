@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Say the goal and the check. Lesson 3, pstack-cc course</title>
+<meta name="description" content="What a good poteto-mode prompt carries, how it routes, and how to follow up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="../index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Lessons">
+      <span class="count">Lesson 3 of 9</span>
+      <a href="../index.html#lessons">All lessons</a>
+      <a href="0002-install-and-models.html" rel="prev">Previous</a>
+      <a href="0004-understand-then-design.html" rel="next">Next</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero hero--lesson" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">Say the goal and the check.</h1>
+        <p class="lead">A short prompt works because the playbook carries the structure.</p>
+      </div>
+      <div class="hero-visual">
+        <div class="sheet">
+          <div class="sheet-head"><p class="title">What you say, where it goes</p><p class="meta">The common routes</p></div>
+          <table class="route">
+            <thead><tr><th scope="col">Your task is</th><th scope="col">Playbook</th></tr></thead>
+            <tbody>
+              <tr><td class="say">a read-only question</td><td>Investigation</td></tr>
+              <tr class="pointed"><td class="say">a defect</td><td>Bug fix</td></tr>
+              <tr><td class="say">new behavior</td><td>Feature</td></tr>
+              <tr><td class="say">structure only</td><td>Refactoring</td></tr>
+              <tr><td class="say">measured slowness</td><td>Perf issue</td></tr>
+              <tr><td class="say">large, or no match</td><td><code>figure-it-out</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="route">
+    <div class="container">
+      <h2 id="route">What happens to your prompt</h2>
+      <div class="prose">
+        <p>When you type <code>/pstack-cc:poteto-mode</code> and a task, the skill first reads its own Principles section, the named rules from lesson 1. Then it matches your task to one of twenty-two playbooks and copies that playbook’s steps into the session’s todo list before doing anything else.</p>
+        <p>The table above shows the common routes. The rest cover things like diagnosing traces, prototypes, opening or babysitting a pull request, pausing safely and cleaning up worktrees. Work that is large, cross-cutting, unattended, or fits no playbook goes to the <code>figure-it-out</code> skill, which plans it in phases.</p>
+        <p>Its first move on a new task is to restate your goal and the smallest change that meets it. Read that line: if it is wrong, you have caught the mistake before any code exists.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Todo list</strong> is Claude Code’s visible task checklist. Watching it fill is how you see which playbook was picked.</p>
+        <p>Start the message with the command. Claude Code runs a command directly only there. Later in a message, it counts as permission only as a separate word, so write <code>/pstack-cc:tdd it</code> with a space.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="five">
+    <div class="container">
+      <h2 id="five">The five parts of a prompt</h2>
+      <div class="sheet wide-10">
+        <div class="sheet-head"><p class="title">Up to five things, each one sentence</p><p class="meta">You don’t write a spec</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Part</th><th scope="col">What it is</th><th scope="col">Why it matters</th></tr></thead>
+          <tbody>
+            <tr><td class="name">The goal</td><td>What’s wrong, or what you want.</td><td>It decides the playbook.</td></tr>
+            <tr class="pointed"><td class="name">The done check</td><td>A test that can pass or fail.</td><td>“Make it better” and “work on it for an hour” aren’t checks; the agent can’t know when to stop.</td></tr>
+            <tr><td class="name">The proof</td><td>Real command output, a video of the flow, the stored value, or a before-and-after number.</td><td>You see evidence instead of “should work”.</td></tr>
+            <tr><td class="name">What you know</td><td>A symptom, a repro step, a log line, a link.</td><td>It saves the agent a search.</td></tr>
+            <tr><td class="name">Real constraints</td><td>“repro first”, “don’t change any code yet”, “zero behavior change”.</td><td>Each one changes what the agent does. They are rules, not politeness.</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:poteto-mode</span> the csv export drops its last row since yesterday's deploy. failing job id is 4812. repro first, then fix. done means the 60k-row fixture exports every row. show me the row counts before and after.</code></pre>
+        <figcaption>All five in one message, from the guide: goal, what you know, a constraint, the done check, the proof.</figcaption>
+      </figure>
+      <div class="prose">
+        <p>Two things are worth leaving out. <strong>The how:</strong> say what to achieve and leave room for a better path than yours. <strong>Your theory of the cause, at first:</strong> a stated guess narrows the search to wherever you pointed. Let the agent restate the problem, then share your hunch.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="aim">
+    <div class="container">
+      <h2 id="aim">When you’re not sure what to ask</h2>
+      <div class="prose">
+        <p>Three small skills help before the real work starts. None of them does the task.</p>
+        <ul>
+          <li><strong><code>/pstack-cc:in-your-own-words</code></strong> restates what the agent thinks your goals are and what problem you’re solving. Use it on a noisy report, like a long thread or a vague bug. A misreading then costs one message, not one wrong fix.</li>
+          <li><strong><code>/pstack-cc:sharpen</code></strong> takes a prompt and says what a top professional would do that you didn’t ask for: the rawest material, the methods, and what outside evidence would show the result is right. Then it rewrites your prompt deeper, not bigger.</li>
+          <li><strong><code>/pstack-cc:reframe</code></strong> is for when you can’t name what you’re after. It gives 8 to 12 expert terms, ranked by how much each would change what you build, each with a real project that uses it, and borrows terms from 2 or 3 neighboring fields.</li>
+        </ul>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>sharpen leaves product and preference choices to you. Choices an experiment can settle, its rewrite asks the agent to prototype.</p>
+      </aside>
+      <ol class="flow wide" aria-label="From a vague idea to a routed prompt">
+        <li><span class="t">reframe</span><span class="d">Find the words. It rewrites your description with them.</span></li>
+        <li><span class="t">sharpen</span><span class="d">Aim the prompt. It rewrites it to ask for the deeper result.</span></li>
+        <li class="here"><span class="t">You read it</span><span class="d">Check the rewrite says what you mean.</span></li>
+        <li><span class="t">poteto-mode</span><span class="d">Send the rewrite, and it routes as usual.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="follow">
+    <div class="container">
+      <h2 id="follow">Follow up short, switch tasks out loud</h2>
+      <div class="prose">
+        <p>Once the conversation carries the context, the prompt shrinks to almost nothing. <code>/pstack-cc:poteto-mode do it</code>, <code>continue</code> and <code>keep going until done</code> are all enough. The skill stays in the chat after you type it once, so your words carry the intent and the skill carries the rigor.</p>
+        <p>A long chat keeps context from the last task. When you change subject, say <strong>“new task”</strong> so it matches a fresh playbook instead of treating your question as the next step of the old one.</p>
+      </div>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:poteto-mode</span> new task. figure out why the cache entry survives logout. don't change any code yet.</code></pre>
+        <figcaption>“new task” forces a re-match. “don’t change any code yet” pins it to Investigation.</figcaption>
+      </figure>
+      <div class="well wide-10">
+        <p><strong>Pitfall.</strong> Don’t list skills in your prompt, as in “use architect, then arena, then interrogate”. The playbook already sequences them, and a hand-written order usually drops or reorders steps it would have kept. Name a skill only to override one specific choice.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="keep" aria-label="The one thing to keep">
+  <div class="container">
+    <p class="statement">Say what done looks like. The playbook does the rest.</p>
+  </div>
+</section>
+
+<section class="next" aria-label="What next">
+  <div class="container">
+    <a class="next-link" href="0004-understand-then-design.html"><span class="k">Next, lesson 4</span><span class="t">Understand, then design</span></a>
+    <div class="sources">
+      <p><strong>Primary source.</strong> The guide’s <a href="../../guide/02-poteto-mode.md">Route work through poteto-mode</a> page and the <a href="../../../skills/poteto-mode/SKILL.md">poteto-mode skill</a> itself.</p>
+      <p><strong>Ask.</strong> Anything unclear here, ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with your question.</p>
+    </div>
+  </div>
+</section>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

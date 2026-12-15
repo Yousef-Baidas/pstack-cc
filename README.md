@@ -25,11 +25,11 @@ that describes pstack as Lauren runs it. pstack-cc runs in claude code, and its 
 in claude code:
 
 ```text
-/plugin marketplace add <owner>/pstack-cc
+/plugin marketplace add Yousef-Baidas/pstack-cc
 /plugin install pstack-cc@pstack-cc
 ```
 
-`<owner>` is a placeholder, because pstack-cc has no github repository yet. until it does, clone or copy this folder and add it by path, as in `/plugin marketplace add /path/to/pstack-cc`. then start a new session, or run `/reload-plugins` in the open one. a plugin added by path runs straight from that folder, not from the copy in `~/.claude/plugins/cache`. `claude plugin list --json` shows it as `readFromFolder`, and switching a branch or editing a file there changes the plugin in every new session.
+the repository is private for now, so you need access to it. claude code fetches it with your own git credentials, the same ones `git clone` uses. you can also clone or copy this folder and add it by path, as in `/plugin marketplace add /path/to/pstack-cc`. then start a new session, or run `/reload-plugins` in the open one. a plugin added by path runs straight from that folder, not from the copy in `~/.claude/plugins/cache`. `claude plugin list --json` shows it as `readFromFolder`, and switching a branch or editing a file there changes the plugin in every new session.
 
 claude code prefixes plugin commands and agents with the plugin's name, so every command starts with `/pstack-cc:`.
 
@@ -44,7 +44,7 @@ two steps:
 1. run [`/pstack-cc:setup-pstack`](./skills/setup-pstack/SKILL.md), pick a reasoning budget, and choose which models you want.
 2. use [`/pstack-cc:poteto-mode`](./skills/poteto-mode/SKILL.md) whenever you're doing anything that requires rigor.
 
-new here? the [pstack guide](./docs/guide/README.md) walks you through a first real task, from setup and prompting through verification and overnight runs. stuck, or unsure which skill fits? ask [`/pstack-cc:poteto-help`](./skills/poteto-help/SKILL.md).
+want the whole picture first? the [pstack-cc course](./docs/learn/index.html) explains the plugin and the agent workflow ideas behind it in nine short lessons. clone the repository and open that file in a browser. new here? the [pstack guide](./docs/guide/README.md) walks you through a first real task, from setup and prompting through verification and overnight runs. stuck, or unsure which skill fits? ask [`/pstack-cc:poteto-help`](./skills/poteto-help/SKILL.md).
 
 that's it. the other skills are situational, and the mode skill uses them for you as needed. out of the box, the budget is medium: code delegates (feature, refactoring, bug fix, perf, hillclimb), prose, and judgment go to opus at medium. `architect`, `blast-radius`, multi-phase plans, `figure-it-out` framing, and formal verification go to opus at high, read-only readers to sonnet at low, and swarm workers to sonnet at medium. the default panel is opus and sonnet, both at high. no role runs above high, and fable runs only when you name it or after two opus runs of the same brief fail their check. [`/pstack-cc:setup-pstack`](./skills/setup-pstack/SKILL.md) changes any of it.
 

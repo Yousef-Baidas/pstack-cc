@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every skill, and when to use it. Reference, pstack-cc course</title>
+<meta name="description" content="All 40 pstack-cc skills grouped by when you reach for them, and whether poteto-mode runs each one for you.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+<link rel="stylesheet" href="../assets/reference.css">
+</head>
+<body class="reference">
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="../index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Course">
+      <span class="count">Reference</span>
+      <a href="../index.html#lessons">All lessons</a>
+      <a href="glossary.html" rel="next">Glossary</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero hero--lesson" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">Every skill, and when to use it.</h1>
+        <p class="lead">Forty skills, grouped by the moment you would want one.</p>
+      </div>
+      <div class="hero-visual">
+        <div class="parts-map" role="list" aria-label="Skills by who starts them">
+          <div role="listitem"><span class="n">40</span><span class="t">Skills</span><p>Every skill folder except the principles.</p></div>
+          <div role="listitem"><span class="n">20</span><span class="t">Run for you</span><p>poteto-mode or a playbook names them.</p></div>
+          <div role="listitem"><span class="n">20</span><span class="t">You type</span><p>Nothing runs them until you do.</p></div>
+          <div role="listitem"><span class="n">24</span><span class="t">Principles</span><p>Listed on their own at the end.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="starts">
+    <div class="container">
+      <h2 id="starts">Two ways a skill starts</h2>
+      <div class="prose">
+        <p>You never have to memorize forty names. Type <code>/pstack-cc:poteto-mode</code> and a task, and it picks a playbook and runs the skills the steps call for. The rest of the page is for the day you already know the job and want one skill by itself.</p>
+        <p>To run a skill yourself, start your message with its command. Claude Code runs a command directly only at the start of a message.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>The skills folder holds 64 folders: the 40 skills here and the 24 principles.</p>
+        <p>The “Who starts it” column counts a skill as run for you when poteto-mode’s skill file or one of its playbooks names it. You can still type any of them.</p>
+        <p>Only <code>setup-pstack</code> also loads from your own words. The others load when you type them or when poteto-mode runs them, and poteto-mode does not run every skill.</p>
+      </aside>
+      <ol class="flow wide" aria-label="How a skill gets started">
+        <li><span class="t">You type a command</span><span class="d">For example <code>/pstack-cc:how</code> followed by your question.</span></li>
+        <li class="here"><span class="t">Or you type poteto-mode</span><span class="d">It matches your task to one of 22 playbooks.</span></li>
+        <li><span class="t">A step names a skill</span><span class="d">The playbook says when to call <code>architect</code>, <code>swarm</code>, <code>unslop</code> and the others.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="understand-design">
+    <div class="container">
+      <h2 id="understand-design">Understand and design</h2>
+      <div class="prose">
+        <p>Read before you change, and shape before you code. The first group covers asking questions, catching up and making your own request clearer. The second three are the heavy design tools.</p>
+      </div>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">Understand</p><p class="meta">10 skills</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Command</th><th scope="col">Reach for it when</th><th scope="col">Who starts it</th></tr></thead>
+          <tbody>
+            <tr><td class="name"><a href="../../../skills/how/SKILL.md"><code>/pstack-cc:how</code></a></td><td>You want a walkthrough of how a subsystem works, or where a piece of code should live.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/why/SKILL.md"><code>/pstack-cc:why</code></a></td><td>You want to know why something was built this way. It answers from commits and pull request discussion, not from the code.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/recall/SKILL.md"><code>/pstack-cc:recall</code></a></td><td>You start or resume work and want your recent context rebuilt into a short brief.</td><td>You type it</td></tr>
+            <tr><td class="name"><a href="../../../skills/teach/SKILL.md"><code>/pstack-cc:teach</code></a></td><td>You want to understand a change or subsystem, not get a summary. It runs <code>how</code> and <code>why</code> and weaves one plain explanation.</td><td>You type it</td></tr>
+            <tr><td class="name"><a href="../../../skills/ketchup/SKILL.md"><code>/pstack-cc:ketchup</code></a></td><td>You want what changed in this chat since your last message, with every decision waiting on you listed.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/ketchup-video/SKILL.md"><code>/pstack-cc:ketchup-video</code></a></td><td>You want that same catch-up as a short subtitled video of slides.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/bro/SKILL.md"><code>/pstack-cc:bro</code></a></td><td>You want the last message restated in plain language, with no jargon.</td><td>You type it</td></tr>
+            <tr><td class="name"><a href="../../../skills/in-your-own-words/SKILL.md"><code>/pstack-cc:in-your-own-words</code></a></td><td>You want the agent to play back your goal and the problem before it starts.</td><td>You type it. <code>interrogate</code> also borrows it.</td></tr>
+            <tr><td class="name"><a href="../../../skills/sharpen/SKILL.md"><code>/pstack-cc:sharpen</code></a></td><td>You want a prompt made deeper, not bigger, before you send it. It hands back the rewritten prompt and does not do the task.</td><td>You type it</td></tr>
+            <tr><td class="name"><a href="../../../skills/reframe/SKILL.md"><code>/pstack-cc:reframe</code></a></td><td>You cannot name what you are building. It teaches the expert terms for it, then rewrites your description with them.</td><td>You type it</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">Design</p><p class="meta">3 skills</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Command</th><th scope="col">Reach for it when</th><th scope="col">Who starts it</th></tr></thead>
+          <tbody>
+            <tr><td class="name"><a href="../../../skills/architect/SKILL.md"><code>/pstack-cc:architect</code></a></td><td>Code is about to cross a function boundary, and you want the caller’s usage, the types and the module shape settled first.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/arena/SKILL.md"><code>/pstack-cc:arena</code></a></td><td>You want several parallel attempts at the same task, then the strongest parts of the losers grafted into the winner.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/interrogate/SKILL.md"><code>/pstack-cc:interrogate</code></a></td><td>You have a diff or a design and want adversaries to try to break it. Only findings a run proves survive.</td><td>poteto-mode runs it</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="build-clean">
+    <div class="container">
+      <h2 id="build-clean">Build and clean</h2>
+      <div class="prose">
+        <p>Building skills are few, because poteto-mode hands code to a delegate subagent. Cleaning skills do the real daily work: they take AI habits out of code and prose before anyone reviews it.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Delegate.</strong> A subagent that poteto-mode gives a piece of code to write, in its own git worktree. The glossary has both words.</p>
+      </aside>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">Build</p><p class="meta">4 skills</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Command</th><th scope="col">Reach for it when</th><th scope="col">Who starts it</th></tr></thead>
+          <tbody>
+            <tr><td class="name"><a href="../../../skills/swarm/SKILL.md"><code>/pstack-cc:swarm</code></a></td><td>You want N parallel workers over different slices, or racing the same brief, and one report back.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/tdd/SKILL.md"><code>/pstack-cc:tdd</code></a></td><td>You are fixing a bug that has a cheap local test: the failing test first, then the fix.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/typescript-best-practices/SKILL.md"><code>/pstack-cc:typescript-best-practices</code></a></td><td>You are reading or editing <code>.ts</code> or <code>.tsx</code> files.</td><td>You type it</td></tr>
+            <tr><td class="name"><a href="../../../skills/make-bot-ui/SKILL.md"><code>/pstack-cc:make-bot-ui</code></a></td><td>You want a page or dashboard whose buttons wake a Claude Code bot on your computer. Each click starts one <code>claude -p</code> run.</td><td>You type it</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">Clean</p><p class="meta">6 skills</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Command</th><th scope="col">Reach for it when</th><th scope="col">Who starts it</th></tr></thead>
+          <tbody>
+            <tr><td class="name"><a href="../../../skills/unslop/SKILL.md"><code>/pstack-cc:unslop</code></a></td><td>You are cleaning up writing and want the AI tells removed.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/deslop/SKILL.md"><code>/pstack-cc:deslop</code></a></td><td>You want AI slop stripped from the branch diff before you commit.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/no-comments/SKILL.md"><code>/pstack-cc:no-comments</code></a></td><td>You want comments stripped before review. It spawns Comment Sicko and fixes the findings you accept.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/technical-writing/SKILL.md"><code>/pstack-cc:technical-writing</code></a></td><td>You are writing or reviewing docs, RFCs, readmes, pull request descriptions or commit messages.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/no-prose/SKILL.md"><code>/pstack-cc:no-prose</code></a></td><td>You want to cut agent-facing markdown bloat by replacing enforceable claims with code, types, lints or tests.</td><td>You type it</td></tr>
+            <tr><td class="name"><a href="../../../skills/correct/SKILL.md"><code>/pstack-cc:correct</code></a></td><td>You keep correcting agents for the same mistake. It makes each mistake impossible, trying architecture first and docs last.</td><td>You type it</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="verify-long">
+    <div class="container">
+      <h2 id="verify-long">Verify, ship and long runs</h2>
+      <div class="prose">
+        <p>Most of these skills exist so “done” means checked. Nine help you prove behavior, and two keep a record while you are away.</p>
+        <p>The pair that create and maintain a verification skill matter most. An agent that can check its own work keeps going until the check passes.</p>
+      </div>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">Verify and ship</p><p class="meta">9 skills</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Command</th><th scope="col">Reach for it when</th><th scope="col">Who starts it</th></tr></thead>
+          <tbody>
+            <tr><td class="name"><a href="../../../skills/blast-radius/SKILL.md"><code>/pstack-cc:blast-radius</code></a></td><td>A change looks small and you want to know what else it could break, with the one fact it is safe because of proven by running code.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/benchmark-checklist/SKILL.md"><code>/pstack-cc:benchmark-checklist</code></a></td><td>You measured a speedup or a regression and want the number vetted before you report or act on it.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/control-ui/SKILL.md"><code>/pstack-cc:control-ui</code></a></td><td>You want the agent to drive and inspect a web, IDE or Electron interface.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/control-cli/SKILL.md"><code>/pstack-cc:control-cli</code></a></td><td>You want the agent to drive and inspect a command-line or terminal interface.</td><td>poteto-mode runs it</td></tr>
+            <tr><td class="name"><a href="../../../skills/create-verification-skill/SKILL.md"><code>/pstack-cc:create-verification-skill</code></a></td><td>Your project has no scripted way to prove app behavior. It generates a project-local verify skill.</td><td>You type it</td></tr>
+            <tr><td class="name"><a href="../../../skills/maintain-verification-skill/SKILL.md"><code>/pstack-cc:maintain-verification-skill</code></a></td><td>Your verify skill has drifted from the app. One live pass, and at most one pull request of proven corrections.</td><td>You type it</td></tr>
+            <tr><td class="name"><a href="../../../skills/create-formal-verification-skill/SKILL.md"><code>/pstack-cc:create-formal-verification-skill</code></a></td><td>Tests cannot reach the case that breaks a race, a retry, a state machine, a parser or unsafe code.</td><td>You type it</td></tr>
+            <tr><td class="name"><a href="../../../skills/maintain-formal-verification-skill/SKILL.md"><code>/pstack-cc:maintain-formal-verification-skill</code></a></td><td>Code your formal verification covers has changed since it was last checked.</td><td>You type it</td></tr>
+            <tr><td class="name"><a href="../../../skills/statechart/SKILL.md"><code>/pstack-cc:statechart</code></a></td><td>Someone needs to see a TLA+ model or a Lean 4 proof, drawn as Mermaid, with the shortest path to each break.</td><td>You type it</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">Long runs</p><p class="meta">2 skills</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Command</th><th scope="col">Reach for it when</th><th scope="col">Who starts it</th></tr></thead>
+          <tbody>
+            <tr><td class="name"><a href="../../../skills/figure-it-out/SKILL.md"><code>/pstack-cc:figure-it-out</code></a></td><td>No bundled playbook fits: a large migration, a multi-part change, or work you review after stepping away. It designs a playbook with a decision log.</td><td>poteto-mode runs it, for large or unattended work</td></tr>
+            <tr><td class="name"><a href="../../../skills/show-me-your-work/SKILL.md"><code>/pstack-cc:show-me-your-work</code></a></td><td>A long or unattended run needs a reviewable trail: one row per decision, kept in a TSV file.</td><td>poteto-mode runs it</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="well wide-10">
+        <p><strong>Pitfall.</strong> Do not wait for poteto-mode to call a skill marked “You type it”. poteto-mode does not run every skill, so you type those yourself. The reverse is fine: any skill poteto-mode runs for you can also be typed.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="setup-author">
+    <div class="container">
+      <h2 id="setup-author">Setup, authoring and principles</h2>
+      <div class="prose">
+        <p>Three skills get you started, and three help you write skills of your own. The twenty-four principles sit in one table, with a short rule each. Their names start with <code>principle-</code>. poteto-mode indexes them inline and reads that index at the start of each task.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>Principles by group: 10 core, 6 architecture, 5 verification, 2 delegation, 1 meta.</p>
+      </aside>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">Setup and help</p><p class="meta">3 skills</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Command</th><th scope="col">Reach for it when</th><th scope="col">Who starts it</th></tr></thead>
+          <tbody>
+            <tr class="pointed"><td class="name"><a href="../../../skills/poteto-mode/SKILL.md"><code>/pstack-cc:poteto-mode</code></a></td><td>Any task that needs rigor. It picks a playbook from 22 and runs the other skills as the steps need them.</td><td>You type it, once per task</td></tr>
+            <tr><td class="name"><a href="../../../skills/setup-pstack/SKILL.md"><code>/pstack-cc:setup-pstack</code></a></td><td>You want to choose which models pstack uses per role, and the reasoning budget.</td><td>You type it, or it loads from your words</td></tr>
+            <tr><td class="name"><a href="../../../skills/poteto-help/SKILL.md"><code>/pstack-cc:poteto-help</code></a></td><td>You are new, or unsure which skill, playbook or principle fits. It hands you a prompt to type.</td><td>You type it, and only you</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">Authoring</p><p class="meta">3 skills</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Command</th><th scope="col">Reach for it when</th><th scope="col">Who starts it</th></tr></thead>
+          <tbody>
+            <tr><td class="name"><a href="../../../skills/create-skill/SKILL.md"><code>/pstack-cc:create-skill</code></a></td><td>You want to make a skill or change one.</td><td>poteto-mode runs it, in its authoring playbook</td></tr>
+            <tr><td class="name"><a href="../../../skills/automate-me/SKILL.md"><code>/pstack-cc:automate-me</code></a></td><td>You want your own <code>-mode</code> skill, drafted from how you have worked.</td><td>You type it</td></tr>
+            <tr><td class="name"><a href="../../../skills/reflect/SKILL.md"><code>/pstack-cc:reflect</code></a></td><td>A long task landed and you want its recipe captured as a skill edit.</td><td>You type it</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="sheet wide">
+        <div class="sheet-head"><p class="title">The 24 principles</p><p class="meta">Named rules you can say to steer an agent</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Principle</th><th scope="col">Group</th><th scope="col">Rule in one line</th></tr></thead>
+          <tbody>
+            <tr><td class="name"><a href="../../../skills/principle-laziness-protocol/SKILL.md"><code>laziness-protocol</code></a></td><td>core</td><td>Delete first, and make the smallest change that solves the problem.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-foundational-thinking/SKILL.md"><code>foundational-thinking</code></a></td><td>core</td><td>Choose the core types and data structures before writing logic.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-redesign-from-first-principles/SKILL.md"><code>redesign-from-first-principles</code></a></td><td>core</td><td>Redesign as if the requirement had always existed, not bolted on.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-attack-the-premise/SKILL.md"><code>attack-the-premise</code></a></td><td>core</td><td>When fixes that share one premise keep failing a gate, test the premise.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-subtract-before-you-add/SKILL.md"><code>subtract-before-you-add</code></a></td><td>core</td><td>Remove dead weight first, then build on the simpler base.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-minimize-reader-load/SKILL.md"><code>minimize-reader-load</code></a></td><td>core</td><td>Count the layers between question and answer, and collapse one-caller wrappers.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-outcome-oriented-execution/SKILL.md"><code>outcome-oriented-execution</code></a></td><td>core</td><td>In planned rewrites, converge on the target without throwaway compatibility code.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-experience-first/SKILL.md"><code>experience-first</code></a></td><td>core</td><td>Choose user delight over implementation convenience.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-exhaust-the-design-space/SKILL.md"><code>exhaust-the-design-space</code></a></td><td>core</td><td>Build two or three competing prototypes and compare them before committing.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-build-the-lever/SKILL.md"><code>build-the-lever</code></a></td><td>core</td><td>Build the tool that does or proves the work, so a reviewer can rerun it.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-model-the-domain/SKILL.md"><code>model-the-domain</code></a></td><td>architecture</td><td>Encode the domain in a structure, not in scattered conditionals.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-boundary-discipline/SKILL.md"><code>boundary-discipline</code></a></td><td>architecture</td><td>Guard at system boundaries, and trust internal types.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-type-system-discipline/SKILL.md"><code>type-system-discipline</code></a></td><td>architecture</td><td>Make illegal states unrepresentable, and parse external data at the boundary.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-make-operations-idempotent/SKILL.md"><code>make-operations-idempotent</code></a></td><td>architecture</td><td>Reach the same end state whatever partial runs came before.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md"><code>migrate-callers-then-delete-legacy-apis</code></a></td><td>architecture</td><td>Migrate the callers and delete the old API in the same wave.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-separate-before-serializing-shared-state/SKILL.md"><code>separate-before-serializing-shared-state</code></a></td><td>architecture</td><td>Remove the sharing first, and serialize only when one shared writer is a real rule.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-prove-it-works/SKILL.md"><code>prove-it-works</code></a></td><td>verification</td><td>Check the real artifact, not a proxy, a self-report or “it compiles”.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-fix-root-causes/SKILL.md"><code>fix-root-causes</code></a></td><td>verification</td><td>Trace the symptom to where the system first went wrong, and fix it there.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-sequence-verifiable-units/SKILL.md"><code>sequence-verifiable-units</code></a></td><td>verification</td><td>Work in small units that each end in a check, and order delivery so it proves itself.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-test-behavior-not-implementation/SKILL.md"><code>test-behavior-not-implementation</code></a></td><td>verification</td><td>Assert what the code’s users can observe.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-explain-the-number/SKILL.md"><code>explain-the-number</code></a></td><td>verification</td><td>Find what limits a measured number before you trust it.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-guard-the-context-window/SKILL.md"><code>guard-the-context-window</code></a></td><td>delegation</td><td>Send bulk reading to subagents, and keep summaries in the main chat.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-never-block-on-the-human/SKILL.md"><code>never-block-on-the-human</code></a></td><td>delegation</td><td>Proceed and present the result. Confirm only irreversible actions.</td></tr>
+            <tr><td class="name"><a href="../../../skills/principle-encode-lessons-in-structure/SKILL.md"><code>encode-lessons-in-structure</code></a></td><td>meta</td><td>Encode a rule as a lint, a flag, a check or a script, not as more text.</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="keep" aria-label="The one thing to keep">
+  <div class="container">
+    <p class="statement">Start with poteto-mode, and type another skill only when you know the job.</p>
+  </div>
+</section>
+
+<section class="next" aria-label="What next">
+  <div class="container">
+    <a class="next-link" href="../index.html"><span class="k">Back to</span><span class="t">The course home</span></a>
+    <div class="sources">
+      <p><strong>Start here.</strong> New to all this? Begin with <a href="../lessons/0001-what-pstack-cc-is.html">lesson 1, What pstack-cc is</a>.</p>
+      <p><strong>Primary source.</strong> The <a href="../../../README.md#skills">skills section of the pstack-cc README</a>, and each skill’s own <code>SKILL.md</code>, linked from its command above.</p>
+      <p><strong>Ask.</strong> Anything unclear here, ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with your question.</p>
+    </div>
+  </div>
+</section>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

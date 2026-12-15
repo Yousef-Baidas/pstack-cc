@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build in parallel. Lesson 5, pstack-cc course</title>
+<meta name="description" content="How poteto-mode hands code to subagents in their own worktrees, when to split work, and what swarm does.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="../index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Lessons">
+      <span class="count">Lesson 5 of 9</span>
+      <a href="../index.html#lessons">All lessons</a>
+      <a href="0004-understand-then-design.html" rel="prev">Prev</a>
+      <a href="0006-clean-verify-ship.html" rel="next">Next</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero hero--lesson" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">One lead, many workers.</h1>
+        <p class="lead">The main chat plans and reviews. Subagents write the code.</p>
+      </div>
+      <div class="hero-visual">
+        <div class="parts-map" role="list" aria-label="This lesson in numbers">
+          <div role="listitem"><span class="n">1</span><span class="t">Worktree each</span><p>Every <code>poteto-agent</code> works in its own checkout.</p></div>
+          <div role="listitem"><span class="n">4</span><span class="t">Checkpoint items</span><p>Written before any work is split up.</p></div>
+          <div role="listitem"><span class="n">3</span><span class="t">Verdicts</span><p><code>PASS</code>, <code>ISSUES</code> or <code>BLOCKED</code>, from each swarm worker.</p></div>
+          <div role="listitem"><span class="n">8</span><span class="t">Kinds of work</span><p>Each with its own default model and effort.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="lead">
+    <div class="container">
+      <h2 id="lead">The main chat leads, a subagent types</h2>
+      <div class="prose">
+        <p>In a plain session, the chat you talk to writes the code. In a poteto-mode run on the Feature playbook, it doesn’t. The playbook opens with “You own the design. Plan, review, verify,” and then tells the chat to hand the code-writing to a subagent with a precise scope: the file paths, the shape of the data, and how success will be checked.</p>
+        <p>The gain, the playbook says, is review separation: the one who wrote the code is not the one who judges it. So the step is mandatory.</p>
+        <p>That subagent is <code>poteto-agent</code>. Before any work it reads poteto-mode’s whole <code>SKILL.md</code>, principles included, which a generic subagent would skip.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Subagent.</strong> A second Claude your session starts, with its own fresh context, its own model, and a written brief. It reports back when done.</p>
+        <p><code>poteto-agent</code> defaults to Opus at medium effort and runs in the background.</p>
+      </aside>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:poteto-mode</span> add a --json flag. text output stays byte-identical. verify both forms.</code></pre>
+        <figcaption>A feature prompt from the guide: the behaviour you want, and what must not change. The playbook supplies the delegation.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="worktree">
+    <div class="container">
+      <h2 id="worktree">Each worker gets its own worktree</h2>
+      <div class="prose">
+        <p>A <strong>git worktree</strong> is a second working folder attached to the same repository, with its own checked-out branch and files but shared history. Two agents in two worktrees can commit at once without touching each other’s files.</p>
+        <p>Claude Code makes the worktree when the subagent starts, by default from the remote’s default branch, with none of your uncommitted changes. So every handoff goes like this:</p>
+      </div>
+      <ol class="flow wide" aria-label="How work travels to a delegate and back">
+        <li><span class="t">Commit</span><span class="d">The parent commits whatever the delegate needs to see.</span></li>
+        <li><span class="t">Name it</span><span class="d">The brief names the branch or commit to check out.</span></li>
+        <li><span class="t">Check out</span><span class="d">The delegate switches its worktree to that commit.</span></li>
+        <li><span class="t">Work and commit</span><span class="d">It reports the worktree path, the branch and its commit hashes.</span></li>
+        <li class="here"><span class="t">Bring it back</span><span class="d">The parent reviews the diff, then merges or cherry-picks it.</span></li>
+      </ol>
+      <div class="well wide-10">
+        <p><strong>Pitfall.</strong> A delegate can’t see code you haven’t committed. If one seems to be working on old code, this is usually why.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="checkpoint">
+    <div class="container">
+      <h2 id="checkpoint">The throughput checkpoint</h2>
+      <div class="prose">
+        <p>Running workers in parallel only helps when their work doesn’t collide. Before any delegation, the Feature playbook makes the lead write four todo items, called the throughput checkpoint. None may be dropped. An item that doesn’t apply stays, marked <code>n/a</code> with a reason.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>The lead rewrites the checkpoint at each phase boundary.</p>
+      </aside>
+      <div class="sheet wide-10">
+        <div class="sheet-head"><p class="title">The four checkpoint items</p><p class="meta">From the Feature playbook, step 3</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Item</th><th scope="col">The question it answers</th></tr></thead>
+          <tbody>
+            <tr><td class="name">Blocking first steps</td><td>What has to finish before anything fans out?</td></tr>
+            <tr><td class="name">Independent workstreams</td><td>Which files, services or layers are separate enough to build at once? Shared writes go in sequence.</td></tr>
+            <tr class="pointed"><td class="name">Shared mutable state</td><td>What would two workers both write? Split it first. Serialize only for a real invariant.</td></tr>
+            <tr><td class="name">Smallest safe decomposition</td><td>How few pieces will do? If one worker is best, say why.</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="prose">
+        <p>The shared state row comes from the principle separate before serializing shared state. If two workers might write the same file, branch or key, give each its own and merge where the result is read. A lock is the last resort.</p>
+        <p>Often the answer is one worker. Code that hangs together, like one feature or one migration, goes to a single owner. Fanning out from the top is for slices with separate results: audits, investigations across subsystems, competing experiments.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="swarm">
+    <div class="container">
+      <h2 id="swarm">Swarm: many workers, one report</h2>
+      <div class="prose">
+        <p>When the job is coverage, not one change, use <code>/pstack-cc:swarm</code>. It splits the work into slices, or races workers on one brief. Each worker gets its own worktree and a brief that stands alone, and reports <code>PASS</code>, <code>ISSUES</code> or <code>BLOCKED</code> with evidence.</p>
+        <p>The parent then writes one report: a table of results, one line per issue, and any gaps. A gap never counts as a pass. For a race, the rule for the winner is declared before any worker starts.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Swarm against arena.</strong> Arena gives every worker the same design brief and grafts the best parts into one result. Swarm covers separate slices, with no picking or grafting.</p>
+        <p>Swarm workers default to Sonnet at medium effort.</p>
+      </aside>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:swarm</span> check every package under packages/ against its check.sh. one worker per package. one report.</code></pre>
+        <figcaption>The slice, the check and the report, in one line.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="fresh">
+    <div class="container">
+      <h2 id="fresh">Fresh workers, matched models</h2>
+      <div class="sheet wide-10">
+        <div class="sheet-head"><p class="title">Default model for each kind of work</p><p class="meta"><code>/pstack-cc:setup-pstack</code> can change any line</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Work</th><th scope="col">Default</th></tr></thead>
+          <tbody>
+            <tr><td class="name">Writing code in a playbook</td><td>Opus, medium</td></tr>
+            <tr><td class="name">Reading: <code>how</code>, <code>why</code>, <code>recall</code></td><td>Sonnet, low</td></tr>
+            <tr><td class="name">Swarm workers and verification</td><td>Sonnet, medium</td></tr>
+            <tr><td class="name">Architecture and multi-phase plans</td><td>Opus, high</td></tr>
+            <tr class="pointed"><td class="name">Arena and interrogate panels</td><td>One Opus and one Sonnet, both high</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="prose">
+        <p>Every subagent call names a model and an effort for its role. Higher effort is not better by default: routine work goes one step lower, the hardest work one step higher, and nothing runs above high.</p>
+        <p>A fix round or a retry goes to a <em>fresh</em> subagent with the original brief and the previous report. The lead resumes an old one only when the work needs its checkout or a process it still runs. And whatever a subagent does, the lead owns it and reviews the diff.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Effort</strong> is how long a model may think before it answers. Lesson 2 sets it per role.</p>
+        <p>A second opinion means the same prompt, in a fresh context, on a model other than the author’s.</p>
+      </aside>
+    </div>
+  </section>
+
+</main>
+
+<section class="keep" aria-label="The one thing to keep">
+  <div class="container">
+    <p class="statement">Split the work where nothing is shared, and keep the judging away from whoever wrote the code.</p>
+  </div>
+</section>
+
+<section class="next" aria-label="What next">
+  <div class="container">
+    <a class="next-link" href="0006-clean-verify-ship.html"><span class="k">Next, lesson 6</span><span class="t">Clean it, prove it, ship it</span></a>
+    <div class="sources">
+      <p><strong>Primary source.</strong> The build half of the guide’s <a href="../../guide/05-build-and-clean.md">Build and clean</a> chapter, the Subagents section of <a href="../../../skills/poteto-mode/SKILL.md">poteto-mode’s SKILL.md</a>, the <a href="../../../skills/poteto-mode/playbooks/feature.md">Feature playbook</a>, <a href="../../../skills/swarm/SKILL.md">swarm</a>, <a href="../../../agents/poteto-agent.md">poteto-agent</a> and the <a href="../../../skills/principle-separate-before-serializing-shared-state/SKILL.md">shared state principle</a>.</p>
+      <p><strong>Ask.</strong> Anything unclear here, ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with your question.</p>
+    </div>
+  </div>
+</section>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

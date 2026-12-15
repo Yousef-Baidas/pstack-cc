@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install it, then pick models. Lesson 2, pstack-cc course</title>
+<meta name="description" content="How to install pstack-cc, run setup-pstack, and read every line of the models file.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="../index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Lessons">
+      <span class="count">Lesson 2 of 9</span>
+      <a href="../index.html#lessons">All lessons</a>
+      <a href="0001-what-pstack-cc-is.html" rel="prev">Previous</a>
+      <a href="0003-say-the-goal.html" rel="next">Next</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero hero--lesson" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">Install it, then pick models.</h1>
+        <p class="lead">Two commands add the plugin. One short conversation sets every model.</p>
+      </div>
+      <div class="hero-visual">
+        <div class="parts-map" role="list" aria-label="Setup in numbers">
+          <div role="listitem"><span class="n">2</span><span class="t">Commands</span><p>Add the marketplace, then install the plugin.</p></div>
+          <div role="listitem"><span class="n">3</span><span class="t">Budgets</span><p>Small, medium or large reasoning for every role.</p></div>
+          <div role="listitem"><span class="n">13</span><span class="t">Role lines</span><p>One line per job in the models file.</p></div>
+          <div role="listitem"><span class="n">4</span><span class="t">Lists</span><p>Roles whose value names more than one model.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="install">
+    <div class="container">
+      <h2 id="install">Add the plugin</h2>
+      <div class="prose">
+        <p>You install pstack-cc from inside Claude Code, not from your shell. A <em>marketplace</em> is a source Claude Code can install plugins from, and pstack-cc ships its own. The README gives the usual pair of commands with <code>&lt;owner&gt;/pstack-cc</code>, but that is a placeholder: pstack-cc has no GitHub repository yet.</p>
+        <p>So for now you clone or copy the folder and add it by path. Then start a new session, or run <code>/reload-plugins</code> in the open one so it sees the new commands.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>A plugin added by path <strong>runs straight from that folder</strong>, not from a copy in <code>~/.claude/plugins/cache</code>. Switch a branch or edit a file there, and every new session gets the change.</p>
+        <p>Claude Code leaves auto-update off for third-party marketplaces. Turn it on in <code>/plugin</code>, on the marketplaces tab.</p>
+      </aside>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/plugin marketplace add</span> /path/to/pstack-cc
+<span class="cmd">/plugin install</span> pstack-cc@pstack-cc
+<span class="cmd">/reload-plugins</span></code></pre>
+        <figcaption>Typed in Claude Code. Every command the plugin adds then starts with “/pstack-cc:”, because Claude Code prefixes plugin commands with the plugin’s name.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="setup">
+    <div class="container">
+      <h2 id="setup">Run setup-pstack once</h2>
+      <div class="prose">
+        <p>pstack hands most work to <em>subagents</em>, second Claudes your session starts with their own model and context. <code>/pstack-cc:setup-pstack</code> decides which model each kind of subagent gets, and at what <em>effort</em>, meaning how much reasoning the model does before it answers. The ladder has three steps: <code>low</code>, <code>medium</code>, <code>high</code>.</p>
+        <p>The first question is the <strong>budget</strong>. <code>medium</code> keeps the defaults. <code>large</code> raises every role one step, so <code>opus medium</code> becomes <code>opus high</code> and a role already at <code>high</code> stays there. <code>small</code> lowers each role one step, down to <code>low</code>. Nothing ever runs above <code>high</code>.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>The README’s rule, repeated in the models file itself: <strong>“Higher effort is not better by default.”</strong> Use <code>high</code> for review, security and design.</p>
+        <p>The rule applies to <strong>new sessions</strong>. After setup, start one.</p>
+      </aside>
+      <ol class="flow wide" aria-label="What setup-pstack does">
+        <li><span class="t">Detects models</span><span class="d">Reads which models and efforts this session can actually start.</span></li>
+        <li><span class="t">Asks a budget</span><span class="d">Small, medium or large. Medium matches the skill defaults.</span></li>
+        <li><span class="t">Shows every role</span><span class="d">You accept the table or change single roles.</span></li>
+        <li class="here"><span class="t">Writes the rule</span><span class="d"><code>~/.claude/rules/pstack-models.md</code>, loaded into every new session.</span></li>
+        <li><span class="t">Offers checks</span><span class="d">A verification skill, then a formal one. Each offer comes once.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="lines">
+    <div class="container">
+      <h2 id="lines">The models file, line by line</h2>
+      <div class="sheet wide-10">
+        <div class="sheet-head"><p class="title">Default role lines, medium budget</p><p class="meta">Each line reads <code>&lt;model&gt; &lt;effort&gt;</code></p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Role</th><th scope="col">Default</th><th scope="col">What it runs</th></tr></thead>
+          <tbody>
+            <tr><td class="name">feature, refactoring</td><td><code>opus medium</code></td><td>The subagent that writes code in those two playbooks.</td></tr>
+            <tr><td class="name">bug-fix</td><td><code>opus medium</code></td><td>The code writer in the Bug fix playbook.</td></tr>
+            <tr><td class="name">perf-issue</td><td><code>opus medium</code></td><td>The code writer when something is measurably slow.</td></tr>
+            <tr><td class="name">hillclimb</td><td><code>opus medium</code></td><td>The code writer that improves a measured number, step by step.</td></tr>
+            <tr><td class="name">judgment and prose</td><td><code>opus medium</code></td><td>Writing and decisions that are not code.</td></tr>
+            <tr class="pointed"><td class="name">architect, blast-radius, multi-phase plan, figure-it-out framing, formal verification</td><td><code>opus high</code></td><td>Design, plans, framing, formal proofs, and checking what a merge could break.</td></tr>
+            <tr><td class="name">readers</td><td><code>sonnet low</code></td><td>Read-only digging: how, why, recall, old transcripts.</td></tr>
+            <tr><td class="name">swarm workers</td><td><code>sonnet medium</code></td><td>Parallel workers, verification, trivial mechanical edits.</td></tr>
+            <tr><td class="name">arena runners</td><td><code>opus high, sonnet high</code></td><td>A panel. One runner per entry builds a competing version.</td></tr>
+            <tr><td class="name">arena cross-judge pool</td><td><code>sonnet high, opus high</code></td><td>One judge: the first entry whose model is not the author’s.</td></tr>
+            <tr><td class="name">interrogate reviewers</td><td><code>opus high, sonnet high</code></td><td>A panel. One reviewer per entry attacks a design.</td></tr>
+            <tr><td class="name">final review</td><td><code>sonnet high, opus high</code></td><td>One outside reviewer, picked the same way as the judge.</td></tr>
+            <tr><td class="name">eval runs</td><td><code>opus medium</code></td><td>Runs that test how well a skill works.</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="prose">
+        <p><strong>Panels.</strong> For <code>arena runners</code> and <code>interrogate reviewers</code>, the list length is the panel size: two entries start two subagents. A shorter list costs less. For the judge and final review, order matters, because only the first entry not on the author’s model runs.</p>
+        <p><strong>inherit.</strong> Write <code>inherit</code> instead of a model and the role runs on whatever your chat runs on. It is not a model name, and an <code>inherit</code> entry never judges.</p>
+        <p><strong>Missing lines.</strong> Delete a line and that role falls back to the skill default. The <code># pstack-cc defaults: 1</code> comment marks a file this port wrote; without it, pstack treats the file as written by upstream pstack and uses the defaults instead.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Fable</strong> runs only when you name it, for a task or on a role’s line, or after two Opus runs of the same brief fail their check. Difficulty alone never qualifies.</p>
+        <p>These lines govern subagents. When you run a skill like <code>architect</code> yourself, your chat’s own model does the work.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="session">
+    <div class="container">
+      <h2 id="session">Fast mode, and keeping it on</h2>
+      <div class="prose">
+        <p><strong>Fast mode</strong> is set per session with <code>/fast</code>, not per subagent, so the models file leaves it out.</p>
+        <p>Installing pstack changes nothing until you type a command. If you want poteto-mode active from the first message, you have two ways. In your shell, start one session as the plugin’s agent; that session runs on the agent’s own model, Opus:</p>
+      </div>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">claude --agent pstack-cc:poteto-agent</span></code></pre>
+        <figcaption>For every new session instead, run “/plugin configure pstack-cc@pstack-cc”, turn on “Keep poteto-mode on”, and start a new session. The same command turns it off.</figcaption>
+      </figure>
+      <div class="well wide-10">
+        <p><strong>Pitfall.</strong> With “Keep poteto-mode on”, each new session is told to read the skill before its first task, so small sessions pay for it too. The guide’s advice: save <code>/pstack-cc:poteto-mode</code> for work that needs rigor. A small, obvious edit doesn’t.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="keep" aria-label="The one thing to keep">
+  <div class="container">
+    <p class="statement">Set the models once. Every new session reads them.</p>
+  </div>
+</section>
+
+<section class="next" aria-label="What next">
+  <div class="container">
+    <a class="next-link" href="0003-say-the-goal.html"><span class="k">Next, lesson 3</span><span class="t">Say the goal and the check</span></a>
+    <div class="sources">
+      <p><strong>Primary source.</strong> The guide’s <a href="../../guide/01-setup.md">Set up pstack</a> page, the <a href="../../../skills/setup-pstack/SKILL.md">setup-pstack skill</a>, the <a href="../../../rules/pstack-models.md">default models file</a>, and the install section of the <a href="../../../README.md">pstack-cc README</a>.</p>
+      <p><strong>Ask.</strong> Anything unclear here, ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with your question.</p>
+    </div>
+  </div>
+</section>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

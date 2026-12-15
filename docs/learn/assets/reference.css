@@ -1,0 +1,4 @@
+/* Reference pages: keep wide tables readable on a phone by letting them scroll sideways inside .table-scroll. */
+@media (max-width: 40rem) {
+  .reference .sheet table { min-width: 36rem; }
+}

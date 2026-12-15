@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A whole project, in order. Lesson 9, pstack-cc course</title>
+<meta name="description" content="What a real nine-slice build taught about order: shape first, then verification, then parallel workers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="../index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Lessons">
+      <span class="count">Lesson 9 of 9</span>
+      <a href="../index.html#lessons">All lessons</a>
+      <a href="0008-the-ideas.html" rel="prev">Prev</a>
+      <a href="../reference/skills.html" rel="next">Next</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero hero--lesson" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">Shape first, then fan out.</h1>
+        <p class="lead">One real build, and the order that would have saved it.</p>
+      </div>
+      <div class="hero-visual">
+        <div class="parts-map" role="list" aria-label="The nine-slice build in numbers">
+          <div role="listitem"><span class="n">9</span><span class="t">Slice workers</span><p>Started in parallel, before any shared design existed.</p></div>
+          <div role="listitem"><span class="n">3</span><span class="t">Token checkers</span><p>The same piece, written once per service.</p></div>
+          <div role="listitem"><span class="n">6</span><span class="t">Hours</span><p>Roughly, before a verification skill existed.</p></div>
+          <div role="listitem"><span class="n">11</span><span class="t">Hours</span><p>Roughly, before every slice ran together.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="run">
+    <div class="container">
+      <h2 id="run">What the run did</h2>
+      <div class="prose">
+        <p>The repo owner built a large project from a spec file in one long session: a nine-slice build, where each slice was its own service. It used the right parts of pstack-cc. It just used them in the wrong order. Here is what happened:</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Swarm</strong> starts several subagents at once and collects one report, each worker marked <code>PASS</code>, <code>ISSUES</code> or <code>BLOCKED</code>.</p>
+        <p>A <strong>worktree</strong> is a second checkout of the same git repo in its own folder, so parallel workers never edit the same files.</p>
+      </aside>
+      <ol class="flow wide" aria-label="The run as it happened">
+        <li><span class="t">poteto-mode on the spec</span><span class="d">The run starts from the spec file.</span></li>
+        <li class="here"><span class="t">Swarm nine workers</span><span class="d">One worker per slice, each in its own worktree. No architect pass first.</span></li>
+        <li><span class="t">Fix rounds</span><span class="d">Fresh <code>poteto-agent</code> workers repair what the slices got wrong.</span></li>
+        <li><span class="t">Verification skill</span><span class="d">Made about six hours in, after the slices were built.</span></li>
+        <li><span class="t">First full run</span><span class="d">Every slice together for the first time, about eleven hours in.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="cost">
+    <div class="container">
+      <h2 id="cost">What the wrong order cost</h2>
+      <div class="sheet wide-10">
+        <div class="sheet-head"><p class="title">Each problem, and the step that would have stopped it</p><p class="meta">From the run’s own review</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Problem</th><th scope="col">What happened</th><th scope="col">Missing step</th></tr></thead>
+          <tbody>
+            <tr class="pointed"><td class="name">Copies</td><td>The same token checker written three times in three services. Two separate secret resolvers. Two message brokers.</td><td><code>architect</code> before the fan-out</td></tr>
+            <tr><td class="name">Clashes</td><td>Mixed crypto backends that crashed tests. A namespace mismatch between slices.</td><td>Shared contracts settled in code first</td></tr>
+            <tr><td class="name">Late proof</td><td>Each worker checked its own slice. Nothing ran them together until hour eleven.</td><td>A test environment and verification skill before the workers</td></tr>
+            <tr><td class="name">No judge</td><td>No independent reviewer was paired with the workers.</td><td>A reviewer that did not write the code</td></tr>
+            <tr><td class="name">Repeats</td><td><code>/pstack-cc:correct</code> was put off, so the same mistakes came back in later rounds.</td><td><code>correct</code> between waves</td></tr>
+            <tr><td class="name">Cleanup pile</td><td><code>blast-radius</code>, <code>deslop</code> and <code>no-comments</code> all waited until the end.</td><td>A cleanup pass before the pull request</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="order">
+    <div class="container">
+      <h2 id="order">The order for next time</h2>
+      <div class="prose">
+        <p>The fix is not a new tool. It is the same skills, moved. Settle what the slices share, build the way to check them, and only then go wide:</p>
+      </div>
+      <ol class="flow wide" aria-label="The recommended order for a multi-slice build">
+        <li class="here"><span class="t">Architect</span><span class="d">Settle the shared contracts: one owner per shared piece.</span></li>
+        <li><span class="t">Test bed</span><span class="d">A shared test environment, then <code>create-verification-skill</code>.</span></li>
+        <li><span class="t">Swarm</span><span class="d">The slice workers, now building against fixed contracts.</span></li>
+        <li><span class="t">Correct</span><span class="d"><code>/pstack-cc:correct</code> between waves of workers.</span></li>
+        <li><span class="t">Clean</span><span class="d"><code>blast-radius</code>, then <code>deslop</code>, then <code>no-comments</code>.</span></li>
+        <li><span class="t">Review twice</span><span class="d">A final review on Sonnet and one on Opus.</span></li>
+        <li><span class="t">Pull request</span><span class="d">Pushed to a branch, never main. You merge.</span></li>
+      </ol>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:architect</span> the contracts the slices in the spec share: token checking, secret resolution, crypto backend, namespaces, the message broker. one owner for each, written as code before any slice starts.</code></pre>
+        <figcaption>Step one. The architect skill sketches two shapes and picks the one where each piece of state has one owner.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="why">
+    <div class="container">
+      <h2 id="why">Why this order works</h2>
+      <div class="prose">
+        <p>Workers copy what they can see. Nine workers with no shared code each see nothing shared, so each builds its own. That is lesson eight’s “codebase is memory” failing in nine places at once. A contract that exists only as prose in a plan is not visible enough. One that exists as a type or a module every slice imports is.</p>
+        <p>Verification comes next because it is what makes the parallel part safe. A worker that can run the real system catches a clash in its first hour. A worker that only checks its own slice reports <code>PASS</code> while the slices disagree.</p>
+        <p>The double review follows from one rule in the Shipping playbook: “Only a verdict from an agent that did not write the code counts.” pstack-cc picks the first final reviewer whose model is not the author’s. In this run both Sonnet and Opus wrote code, so no single reviewer is independent of all of it. Run both, and each checks the other’s work.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>The Feature playbook: “Code-coupled work (one feature, one migration) goes to a single owner.” Fanning out from the top is “for slices that produce independent artifacts”.</p>
+        <p><code>figure-it-out</code>, the skill poteto-mode picks for large work: “Scaffold and verification come before features.” Then “Parallelize only across seams.”</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="after">
+    <div class="container">
+      <h2 id="after">After the pull request, pay it back</h2>
+      <div class="prose">
+        <p>The copies are still in the code once the pull request is open. Two more steps remove them for good. First, a refactor on a new branch that follows the architect design: one owner for each shared piece, the copies deleted, and every test still passing. The Refactoring playbook pins the current behavior with a test before any structure moves.</p>
+        <p>Then run <code>/pstack-cc:correct</code>. The refactor removes today’s copies; <code>correct</code> adds the checks that stop the next agent writing a fourth token checker. A class of mistake counts once it has happened twice, and this run has several.</p>
+        <p>Both steps are ordinary pstack-cc work. The refactor goes through poteto-mode like any change, and <code>correct</code> run with no argument finds the classes from history on its own.</p>
+      </div>
+      <aside class="margin" aria-label="Illustration">
+        <figure class="photo">
+          <img src="../../guide/images/recipes.jpg" alt="A cook tastes a finished dish while small robots cook from a recipe box. Cards pinned above the counter read /how, /tdd and /loop." width="1200" height="800" loading="lazy">
+          <figcaption>Illustration from Lauren Tan’s pstack guide.</figcaption>
+        </figure>
+      </aside>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:correct</span> agents keep writing their own copy of a shared piece, like the token checker, instead of importing the one owner</code></pre>
+        <figcaption>Each class gets a fix at the highest level that holds, and each new check is proven to fail on a real past copy.</figcaption>
+      </figure>
+      <div class="well wide-10">
+        <p><strong>Pitfall.</strong> The guide names this run’s mistakes in its list. “Looping before you trust the loop”: a run that can’t verify its own work only makes unchecked work faster. “Correcting the same mistake by hand”: a correction in chat helps one run, while <code>correct</code> fixes the repo.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="keep" aria-label="The one thing to keep">
+  <div class="container">
+    <p class="statement">Settle what the workers share before you start them.</p>
+  </div>
+</section>
+
+<section class="next" aria-label="What next">
+  <div class="container">
+    <a class="next-link" href="../reference/skills.html"><span class="k">That’s the course. Next, the reference</span><span class="t">Every skill on one page</span></a>
+    <div class="sources">
+      <p><strong>Primary source.</strong> The guide page <a href="../../guide/10-recipes-and-pitfalls.md">Recipes and pitfalls</a>, with the <a href="../../../skills/poteto-mode/playbooks/feature.md">Feature</a>, <a href="../../../skills/poteto-mode/playbooks/shipping.md">Shipping</a> and <a href="../../../skills/poteto-mode/playbooks/refactoring.md">Refactoring</a> playbooks and the <a href="../../../skills/figure-it-out/SKILL.md">figure-it-out</a>, <a href="../../../skills/architect/SKILL.md">architect</a>, <a href="../../../skills/swarm/SKILL.md">swarm</a> and <a href="../../../skills/correct/SKILL.md">correct</a> skills.</p>
+      <p><strong>Ask.</strong> Anything unclear here, ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with your question.</p>
+    </div>
+  </div>
+</section>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

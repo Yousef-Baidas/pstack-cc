@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clean it, prove it, ship it. Lesson 6, pstack-cc course</title>
+<meta name="description" content="How pstack-cc cleans a diff, proves it works, and opens the pull request.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="../index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Lessons">
+      <span class="count">Lesson 6 of 9</span>
+      <a href="../index.html#lessons">All lessons</a>
+      <a href="0005-build-in-parallel.html" rel="prev">Prev</a>
+      <a href="0007-long-runs.html" rel="next">Next</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero hero--lesson" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">Clean it, prove it, ship it.</h1>
+        <p class="lead">Before a pull request, the diff gets cleaned and proven.</p>
+      </div>
+      <div class="hero-visual">
+        <figure class="photo">
+          <img src="../../guide/images/verification.jpg" width="1200" height="800" alt="A prototype plane flies a real test course while it is timed with a stopwatch, and robots film the run and tick a checklist. A terminal reads verify: pass, evidence: captured.">
+          <figcaption>Illustration from Lauren Tan’s pstack guide.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="clean">
+    <div class="container">
+      <h2 id="clean">Three cleaners for three kinds of mess</h2>
+      <div class="prose">
+        <p>An agent leaves things a person would not: comments that narrate the next line, guards for cases that cannot happen, a cast that only quiets the type checker. pstack-cc splits the cleanup by what is cleaned, so each pass has one job.</p>
+        <p>You rarely type these. The Opening a PR playbook runs <code>deslop</code> before each commit, and poteto-mode runs <code>unslop</code> on the PR description and commit bodies.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Why a second agent for comments?</strong> The guide’s reason: an author defends its comments the way you would defend yours. Comment Sicko never wrote them, so it has nothing to defend.</p>
+        <p>A “do not remove” comment still comes out, after an offer to turn it into a type, test or lint.</p>
+      </aside>
+      <div class="sheet wide-10">
+        <div class="sheet-head"><p class="title">Which cleaner does what</p><p class="meta">Each is typed as <code>/pstack-cc:</code> and its name</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Skill</th><th scope="col">Cleans</th><th scope="col">What it removes</th></tr></thead>
+          <tbody>
+            <tr><td class="name">deslop</td><td>Code in the branch’s diff</td><td>Needless comments, try/catch blocks that trusted code never needs, casts to <code>any</code>, deep nesting that early returns would flatten.</td></tr>
+            <tr><td class="name">unslop</td><td>Prose</td><td>AI tells: “delve”, dashes, passive voice, filler.</td></tr>
+            <tr class="pointed"><td class="name">no&#8209;comments</td><td>Comments</td><td>Everything except license headers, doc comments on a public API, links that explain what code can’t, and behavior forced by a dependency you can’t change.</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="well wide-10">
+        <p><strong>Pitfall.</strong> Cleanup is not optional polish. A padded diff reads as unfinished, and the extra code is where the next bug hides. Say “deslop it” before you commit, not after a reviewer points it out.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="done">
+    <div class="container">
+      <h2 id="done">Done means evidence</h2>
+      <div class="prose">
+        <p>“It compiles” is not evidence. The prove-it-works principle makes the agent check the real thing before it reports success. Your part is to say what the real thing is, in the first prompt:</p>
+      </div>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:poteto-mode</span> add json output to this command. text output stays byte-identical, the json parses, both run against the sample project. show me the evidence.</code></pre>
+        <figcaption>Three checks the agent can run, not a mood to satisfy.</figcaption>
+      </figure>
+      <div class="prose">
+        <p>The reply should carry the exact commands and their output, or say “inconclusive” when a check could not run. A confident reply with no evidence is the warning sign. Match the check to the change:</p>
+        <ul>
+          <li>A CLI change runs the real command.</li>
+          <li>A UI change walks the changed flow in the running app.</li>
+          <li>A parser or migration replays a saved input.</li>
+          <li>A perf change compares profiles from before and after.</li>
+          <li>A storage change reads back the value it wrote.</li>
+        </ul>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>Numbers are easy to get wrong.</strong> <code>/pstack-cc:benchmark-checklist</code> asks seven questions of a measurement before you trust it.</p>
+        <p><code>/pstack-cc:tdd implement</code> writes the smallest failing test, then the fix, then reruns the test.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="sure">
+    <div class="container">
+      <h2 id="sure">How sure is sure</h2>
+      <div class="prose">
+        <p>For a small diff you don’t fully trust, <code>/pstack-cc:blast-radius</code> asks what it could break somewhere else. Listing callers is not the job. The job is to find the one fact the change is safe because of, and prove it by running code. The skill ranks how far a claim has been pushed:</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>The skill’s warning: a writeup that sounds right is worthless on its own.</p>
+      </aside>
+      <ol class="flow wide" aria-label="Blast radius levels of proof, weakest first">
+        <li><span class="t">You said so</span><span class="d">Worthless on its own.</span></li>
+        <li><span class="t">You pointed</span><span class="d">A real <code>file:line</code>, or the library’s own source.</span></li>
+        <li><span class="t">You walked it</span><span class="d">Step by step, the bad case does not reach.</span></li>
+        <li class="here"><span class="t">You ran it</span><span class="d">A script that calls the real code and fails loud if wrong.</span></li>
+        <li><span class="t">You saw it live</span><span class="d">Reproduced in the running app.</span></li>
+      </ol>
+      <div class="prose">
+        <p><code>/pstack-cc:interrogate</code> follows the same rule. Adversaries, by default one on Opus and one on Sonnet, try to break a change, and a finding survives only if a run proves it. It reports; it does not fix.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="drive">
+    <div class="container">
+      <h2 id="drive">Teach the agent to drive your app</h2>
+      <div class="prose">
+        <p>“Walk the flow in the running app” only works if an agent can launch and click through your app from a script. If your project has no way to do that, run <code>/pstack-cc:create-verification-skill</code> once.</p>
+        <p>It interviews the repository, not you, and asks only what the code can’t answer. Then it writes a skill of your own at <code>.claude/skills/verify-&lt;app&gt;/</code> with Launch, Doctor, Drive, Evidence and Cleanup sections, plus a feature map: one file per feature, saying how to reach it and what result proves it.</p>
+        <p>Before handing over, it runs the new skill once end to end. If that proof fails, don’t use the output. Once it works, you can name it in a prompt: “use /verify-&lt;app&gt; and show me a video as proof.”</p>
+      </div>
+      <aside class="margin" aria-label="Notes">        <p>Maps go stale. Run <code>/pstack-cc:maintain-verification-skill</code> at least daily while the app is changing.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="pr">
+    <div class="container">
+      <h2 id="pr">Open the PR, then let it be watched</h2>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:poteto-mode</span> open the pr. small ordered commits, evidence in the description.</code></pre>
+        <figcaption>The Opening a PR playbook runs at the end of every other playbook too.</figcaption>
+      </figure>
+      <div class="prose">
+        <p>The playbook works from a git worktree off trunk and rebases the work into small commits that could each land alone. The title is <code>type(scope): subject</code>. Without a repo PR template, the body is a one-minute briefing under 40 lines, with these headings in order:</p>
+        <ol>
+          <li>Why</li>
+          <li>What changed</li>
+          <li>Scope</li>
+          <li>Tradeoffs, only the alternatives a reviewer would ask about</li>
+          <li>Blast Radius</li>
+          <li>Verification</li>
+        </ol>
+        <p>It opens the PR ready for review, not as a draft. Then “babysit this pr. get it green.” takes blockers in order: conflicts, review threads, CI. “land the stack” runs Shipping, where a fresh agent proves each PR live before anything merges.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>A worktree</strong> is a second checkout of the same repository in its own folder, on its own branch. Work in one can’t trample work in another.</p>
+        <p>Babysit never rebases, never force-pushes and never merges, even when everything is green. Merging is a different decision, and it stays yours.</p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<section class="keep" aria-label="The one thing to keep">
+  <div class="container">
+    <p class="statement">Clean the diff, then show proof a reviewer can check without trusting you.</p>
+  </div>
+</section>
+
+<section class="next" aria-label="What next">
+  <div class="container">
+    <a class="next-link" href="0007-long-runs.html"><span class="k">Next, lesson 7</span><span class="t">Let it run while you sleep</span></a>
+    <div class="sources">
+      <p><strong>Primary source.</strong> The guide’s <a href="../../guide/06-verify-and-ship.md">Verify and ship</a> page and the cleanup half of <a href="../../guide/05-build-and-clean.md">Build and clean</a>, with the <a href="../../../skills/blast-radius/SKILL.md">blast-radius</a> and <a href="../../../skills/poteto-mode/playbooks/opening-a-pr.md">Opening a PR</a> files.</p>
+      <p><strong>Ask.</strong> Anything unclear here, ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with your question.</p>
+    </div>
+  </div>
+</section>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pstack-cc, a short course</title>
+<meta name="description" content="Nine short explanations of pstack-cc, the Claude Code port of Lauren Tan’s agent workflow plugin.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/course.css">
+</head>
+<body>
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Course">
+      <a href="#lessons">Lessons</a>
+      <a href="reference/skills.html">Skills sheet</a>
+      <a href="reference/glossary.html">Glossary</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">Learn <span class="nobr">pstack-cc</span> in nine sittings.</h1>
+        <p class="lead">Explanations of Lauren Tan’s agent workflow, as it runs in Claude Code.</p>
+        <div class="actions">
+          <a class="btn btn--primary" href="lessons/0001-what-pstack-cc-is.html">Start lesson one</a>
+          <a class="btn" href="reference/skills.html">See every skill</a>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="sheet">
+          <div class="sheet-head"><p class="title">The route table</p><p class="meta">poteto-mode, 22 playbooks</p></div>
+          <div class="table-scroll">
+          <table class="route">
+            <thead><tr><th scope="col">You say</th><th scope="col">Playbook</th><th scope="col">It calls</th></tr></thead>
+            <tbody>
+              <tr><td class="say">two notifications after a retry. repro first, then fix.</td><td class="name">Bug fix</td><td class="skills">why, architect, tdd</td></tr>
+              <tr><td class="say">how do we cancel runs? don’t change any code.</td><td class="name">Investigation</td><td class="skills">how, why</td></tr>
+              <tr class="pointed"><td class="say">add a csv export for invoices.</td><td class="name">Feature</td><td class="skills">architect, arena, interrogate</td></tr>
+              <tr><td class="say">split the parser, zero behavior change.</td><td class="name">Refactoring</td><td class="skills">architect</td></tr>
+              <tr><td class="say">i’m stepping away. log your decisions.</td><td class="name">Autonomous run</td><td class="skills">show-me-your-work</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" id="lessons" aria-labelledby="lessons-title">
+    <div class="container">
+      <h2 id="lessons-title">The lessons</h2>
+      <ol class="toc wide">
+        <li><a href="lessons/0001-what-pstack-cc-is.html"><span class="t">What pstack-cc is</span><span class="d">The idea behind it, and the four kinds of parts it ships.</span><span class="m">8 min</span></a></li>
+        <li><a href="lessons/0002-install-and-models.html"><span class="t">Install it, then pick models</span><span class="d">Two commands, and what each line of the models file means.</span><span class="m">7 min</span></a></li>
+        <li><a href="lessons/0003-say-the-goal.html"><span class="t">Say the goal and the check</span><span class="d">How poteto-mode reads a prompt and picks a playbook.</span><span class="m">9 min</span></a></li>
+        <li><a href="lessons/0004-understand-then-design.html"><span class="t">Understand, then design</span><span class="d">Read-only questions first, then architect, arena and interrogate.</span><span class="m">10 min</span></a></li>
+        <li><a href="lessons/0005-build-in-parallel.html"><span class="t">Build in parallel</span><span class="d">Subagents, worktrees and swarm, and when one worker is better.</span><span class="m">9 min</span></a></li>
+        <li><a href="lessons/0006-clean-verify-ship.html"><span class="t">Clean it, prove it, ship it</span><span class="d">Unslop, blast radius, a verification skill and a two-model review.</span><span class="m">10 min</span></a></li>
+        <li><a href="lessons/0007-long-runs.html"><span class="t">Let it run while you sleep</span><span class="d">figure-it-out, the decision log and background sessions.</span><span class="m">9 min</span></a></li>
+        <li><a href="lessons/0008-the-ideas.html"><span class="t">The ideas underneath</span><span class="d">Lauren Tan’s principles, the seven layers, and /correct.</span><span class="m">10 min</span></a></li>
+        <li><a href="lessons/0009-a-whole-project.html"><span class="t">A whole project, in order</span><span class="d">The run order for a big build, and the mistakes to skip.</span><span class="m">8 min</span></a></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="keep" aria-label="The one rule">
+    <div class="container">
+      <p class="statement">Give the agent a goal and a way to check it, in your own words.</p>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="refs-title">
+    <div class="container">
+      <h2 id="refs-title">Keep these open</h2>
+      <div class="prose">
+        <p>Two reference pages sit beside the lessons. The <a href="reference/skills.html">skills sheet</a> lists all forty skills with the moment each one is for. The <a href="reference/glossary.html">glossary</a> holds the words the lessons use, from playbook to worktree.</p>
+        <p>The lessons explain; the <a href="../guide/README.md">pstack guide</a> in this repository is the full manual they draw on.</p>
+      </div>
+      <figure class="photo margin">
+        <img src="../guide/images/router.jpg" alt="A dispatcher pulls a lever that routes robots on rail carts toward lit gates, under a board reading poteto-mode, bug fix, feature, investigation." width="1200" height="800">
+        <figcaption>poteto-mode as a switchyard. Illustration from Lauren Tan’s pstack guide.</figcaption>
+      </figure>
+    </div>
+  </section>
+</main>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+      <p>Stuck on anything here? Ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with the question.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

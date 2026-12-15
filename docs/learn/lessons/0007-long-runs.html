@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Let it run while you sleep. Lesson 7, pstack-cc course</title>
+<meta name="description" content="The overnight contract, the decision log, /bg, pstack-run and the done check, and what has been tested live.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<header class="folio">
+  <div class="container">
+    <a class="wordmark" href="../index.html">pstack-cc<span class="wm-long">, a short course</span></a>
+    <nav aria-label="Lessons">
+      <span class="count">Lesson 7 of 9</span>
+      <a href="../index.html#lessons">All lessons</a>
+      <a href="0006-clean-verify-ship.html" rel="prev">Prev</a>
+      <a href="0008-the-ideas.html" rel="next">Next</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero hero--lesson" aria-labelledby="title">
+    <div class="container">
+      <div class="hero-text">
+        <h1 id="title">Let it run while you sleep.</h1>
+        <p class="lead">A checkable finish, a worktree, and a log you audit.</p>
+      </div>
+      <div class="hero-visual">
+        <div class="parts-map" role="list" aria-label="Numbers from pstack-cc’s overnight setup">
+          <div role="listitem"><span class="n">540</span><span class="t">Seconds</span><p>The done check’s time limit. Running out counts as a fail.</p></div>
+          <div role="listitem"><span class="n">8</span><span class="t">Blocks</span><p>Refused stops in a row before Claude Code ends the turn anyway.</p></div>
+          <div role="listitem"><span class="n">5</span><span class="t">Minutes</span><p>Idle before a session counts as needing a look.</p></div>
+          <div role="listitem"><span class="n">10</span><span class="t">Minutes</span><p>The longest background loop tested live so far.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="earn">
+    <div class="container">
+      <h2 id="earn">Earn the trust before the loop</h2>
+      <div class="prose">
+        <p>An agent that verifies its own work is one you can leave alone with a hard task. A loop you don’t trust only produces unchecked work faster. The guide asks for four things first:</p>
+        <ul>
+          <li>You have done the task once, or watched an agent do it, so you know what good looks like.</li>
+          <li>The agent has the tools you would use, such as the verification skill and the logs.</li>
+          <li>Every stage proves its work and can stop the line when the work misses the bar.</li>
+          <li>You have turned repeated failures from past transcripts into checks.</li>
+        </ul>
+        <p>Until all four hold, run the loop while you watch.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>A loop</strong> here means Claude Code’s built-in <code>/loop</code> command, not a pstack skill. It wakes the session on a heartbeat or an event to re-check the finish condition.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="contract">
+    <div class="container">
+      <h2 id="contract">The overnight contract</h2>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:poteto-mode</span> im going to bed. migrate every caller to the new parser in a fresh worktree off &lt;base&gt;.
+done means zero old callers, all parser fixtures pass, old api deleted.
+keep a decision log. don't ask me before committing.
+/loop until done. if you're truly stuck after a few hours, stop and write up why.</code></pre>
+        <figcaption>The guide’s own example. Goal, finish condition, permissions, and a way out.</figcaption>
+      </figure>
+      <div class="sheet wide-10">
+        <div class="sheet-head"><p class="title">What each line buys you</p><p class="meta">From the guide’s walk-through</p></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">You write</th><th scope="col">What it does</th></tr></thead>
+          <tbody>
+            <tr><td class="name">“im going to bed”</td><td>A session override. The agent stops asking and keeps going.</td></tr>
+            <tr class="pointed"><td class="name">“done means…”</td><td>Turns the goal into checks that every pass of the loop can run.</td></tr>
+            <tr><td class="name">“fresh worktree off &lt;base&gt;”</td><td>Keeps the run from colliding with anything else you have open.</td></tr>
+            <tr><td class="name">“don’t ask me before committing”</td><td>Answers ahead of time the permission it would otherwise wait on.</td></tr>
+            <tr><td class="name">“/loop until done”</td><td>The wake-up mechanism that re-checks the finish condition.</td></tr>
+            <tr><td class="name">“if you’re truly stuck…”</td><td>Lets it stop at a real dead end and explain why.</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <div class="well wide-10">
+        <p><strong>Pitfall.</strong> A duration is not a finish condition. “Work on this for 4 hours” gives the agent nothing to check, and you wake up to four hours of motion instead of a result. Give the loop something that can pass or fail.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="night">
+    <div class="container">
+      <h2 id="night">What the loop does all night</h2>
+      <div class="prose">
+        <p>Work you review later goes through <code>/pstack-cc:figure-it-out</code>, which designs the run before any code: done as a check that can fail, units that land alone with the riskiest first, the measuring tool built before the work. Then every pass is the same small experiment:</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>A plateau means pivot, not stop. The finish condition never quietly relaxes so the run can declare victory.</p>
+        <p>The log is <code>/pstack-cc:show-me-your-work</code>: a TSV file, <code>decisions.tsv</code>, one row per decision, append-only. A wrong call gets a new row.</p>
+      </aside>
+      <ol class="flow wide" aria-label="One pass of the overnight loop">
+        <li><span class="t">Check</span><span class="d">Is the finish condition true yet?</span></li>
+        <li><span class="t">Change</span><span class="d">The smallest change the evidence justifies.</span></li>
+        <li><span class="t">Verify</span><span class="d">Against the real artifact, never a self-report.</span></li>
+        <li><span class="t">Keep or discard</span><span class="d">Commit if it helped. Throw it out if not.</span></li>
+        <li class="here"><span class="t">Log one row</span><span class="d">What, why, evidence, result. Then back to one.</span></li>
+      </ol>    </div>
+  </section>
+
+  <section class="part" aria-labelledby="leave">
+    <div class="container">
+      <h2 id="leave">Before you leave: /bg and the done check</h2>
+      <div class="prose">
+        <p>A <code>/loop</code> only fires while its session runs, and an ordinary session ends with its terminal. A background session does not need one:</p>
+        <ol>
+          <li>Open <code>claude</code> in the repository once and accept the trust dialog.</li>
+          <li>Start in a permission mode that fits, such as <code>claude --permission-mode auto</code>, because nobody is there to answer a prompt. Never one that bypasses permissions.</li>
+          <li>Send the contract, then type <code>/bg</code>. This session is now the root of the run.</li>
+          <li>Leave the computer on and awake. You can close the terminal.</li>
+        </ol>
+        <p>After <code>/bg</code>, the root sets itself a <strong>done check</strong>: one command, run with <code>pstack-run done-check set</code>, that passes only when your finish condition is true. When the root tries to stop, a hook runs the command and, if it fails, sends the root back to work with the output. <code>/bg</code> and <code>/clear</code> each start a new session id and drop the check, which is why it is set after <code>/bg</code>.</p>
+        <p>After a reboot nothing restarts on its own. Run <code>claude agents</code>, pick the root, and reply “the computer restarted. continue the run.” The root restarts the rest.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p><strong>A hook</strong> is a script Claude Code runs at a fixed moment, like the end of a turn. pstack-cc’s Stop hook does nothing unless a done check is set, and needs Bun 1.3.3 or later.</p>
+        <p><strong>pstack-run</strong> is the plugin’s script for queues of PRs: <code>start</code>, <code>status</code>, <code>wait</code>, <code>continue</code> and <code>stop</code> manage one background session per PR, each in its own worktree.</p>
+        <p>Every background session uses your quota, so start a queue short.</p>
+      </aside>
+      <div class="well wide-10">
+        <p><strong>What has been tested live.</strong> A background <code>/loop</code> run in this port has been tested from start to finish, but only for ten minutes, started with <code>claude --bg</code> instead of <code>/bg</code>, and without a reboot. Watch a short run before you trust it with a night. It needs Claude Code 2.1.281 or later, and a queue of PRs needs 2.1.332 or later. The background form of the Slack automation pack has not been tested live at all.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="morning">
+    <div class="container">
+      <h2 id="morning">The morning audit</h2>
+      <figure class="photo wide-10">
+        <img src="../../guide/images/overnight.jpg" width="1200" height="800" alt="A person waves goodnight from the door while robots keep a factory running, one of them updating a decision log on a wall board under a sign that says build loop active.">
+        <figcaption>Illustration from Lauren Tan’s pstack guide.</figcaption>
+      </figure>
+      <div class="prose">
+        <p>Start with <code>claude agents</code> in your shell, which lists every session with the ones that need you at the top. If the run started PR owners, ask the root for <code>pstack-run status</code>. Then ask for the run in review form:</p>
+      </div>
+      <figure class="prompt wide-10">
+        <pre><code><span class="cmd">/pstack-cc:show-me-your-work</span> catch me up on what you did last night</code></pre>
+        <figcaption>A reviewer on a different model reads the log and the transcript first.</figcaption>
+      </figure>
+      <div class="prose">
+        <p>The skill checks the log against the transcript, then a fresh reviewer on another model reads both. The reply ends with an Attention section listing what deserves your scrutiny. Read that first, then the rows it points at. You audit decisions, not the whole night. For a quick status instead, <code>/pstack-cc:ketchup</code> lists what changed and each call waiting on you.</p>
+      </div>
+      <aside class="margin" aria-label="Notes">
+        <p>Keep <code>~/.local/state/pstack-cc/</code> while a run is going. A session without its file there can’t be continued, and nothing cleans it up for you.</p>
+        <p>To stop on purpose, tell the agent to pause. It commits a <code>wip:</code> checkpoint and writes a resume note.</p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<section class="keep" aria-label="The one thing to keep">
+  <div class="container">
+    <p class="statement">Give the night a check that can fail, then audit the decisions, not the diff.</p>
+  </div>
+</section>
+
+<section class="next" aria-label="What next">
+  <div class="container">
+    <a class="next-link" href="0008-the-ideas.html"><span class="k">Next, lesson 8</span><span class="t">The ideas underneath</span></a>
+    <div class="sources">
+      <p><strong>Primary source.</strong> The guide’s <a href="../../guide/07-overnight.md">Run work while you sleep</a> page, with the <a href="../../../skills/figure-it-out/SKILL.md">figure-it-out</a> and <a href="../../../skills/show-me-your-work/SKILL.md">show-me-your-work</a> skills, the <a href="../../../skills/poteto-mode/playbooks/autonomous-run.md">Autonomous run</a> playbook and <code>pstack-run --help</code>.</p>
+      <p><strong>Ask.</strong> Anything unclear here, ask Claude in your session, or type <code>/pstack-cc:poteto-help</code> with your question.</p>
+    </div>
+  </div>
+</section>
+<footer class="colophon">
+  <div class="container">
+    <p class="mast">pstack-cc</p>
+    <div class="credits">
+      <p>pstack and its guide are by <a href="https://x.com/poteto">Lauren Tan</a>, MIT licensed. pstack-cc ports them to Claude Code.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

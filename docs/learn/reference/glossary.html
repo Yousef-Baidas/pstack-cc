@@ -40,7 +40,7 @@
             <tr><td class="name">playbook</td><td>The ordered steps for one kind of task, such as a bug fix.</td></tr>
             <tr><td class="name">subagent</td><td>A second Claude started by your session, with its own context and model.</td></tr>
             <tr><td class="name">worktree</td><td>A git feature that checks out a branch in a second folder, so parallel work does not collide with your open files.</td></tr>
-            <tr><td class="name">models file</td><td>The file <code>~/.claude/rules/pstack-models.md</code>, written by <code>setup-pstack</code>.</td></tr>
+            <tr><td class="name">models file</td><td>The project's <code>.claude/rules/pstack-models.md</code>, written by <code>setup-pstack</code>.</td></tr>
             </tbody>
           </table>
           </div>
@@ -164,7 +164,7 @@ arena runners: opus high, sonnet high</code></pre>
           <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th><th scope="col">Source</th></tr></thead>
           <tbody>
             <tr><td class="name"><code>/loop</code></td><td>Claude Code’s built-in way to wake a session on a heartbeat or an event. It is not a pstack skill, and it fires only while its session is running.</td><td><a href="../../../docs/guide/07-overnight.md">Run work while you sleep</a></td></tr>
-            <tr><td class="name">models file</td><td>The file <code>~/.claude/rules/pstack-models.md</code>, written by <code>setup-pstack</code>. It has one line per role, and Claude Code loads it into every new session. A role with no line keeps its default.</td><td><a href="../../../skills/setup-pstack/SKILL.md">setup-pstack skill</a></td></tr>
+            <tr><td class="name">models file</td><td>The project's <code>.claude/rules/pstack-models.md</code>, written by <code>setup-pstack</code>. It has one line per role, and Claude Code loads it into every new session in that project. A role with no line keeps its default.</td><td><a href="../../../skills/setup-pstack/SKILL.md">setup-pstack skill</a></td></tr>
             <tr><td class="name">panel</td><td>A role whose line lists several models. One subagent runs per entry, so the list’s length is the panel’s size. The arena runners and interrogate reviewers default to Opus and Sonnet, both at high.</td><td><a href="../../../docs/guide/01-setup.md">Set up pstack</a></td></tr>
             <tr><td class="name">playbook</td><td>The ordered steps for one kind of task, such as a bug fix. There are 22, and poteto-mode copies the matching one’s steps into the todo list word for word.</td><td><a href="../../../skills/poteto-mode/playbooks/">playbooks folder</a></td></tr>
             <tr><td class="name">poteto-agent</td><td>The agent type for delegates spawned during a poteto-mode run. It defaults to Opus at medium, runs in its own worktree, and reads poteto-mode’s skill file in full before any work.</td><td><a href="../../../agents/poteto-agent.md">poteto-agent</a></td></tr>

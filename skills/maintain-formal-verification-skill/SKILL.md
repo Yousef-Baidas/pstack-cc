@@ -23,7 +23,7 @@ A check can be both updated and bug: the update makes the verification describe 
 
 Edit only the verification: models, harnesses, property files, and the verify skill itself. Never edit product code during a run, unless the user asks you to. When a property fails on the current code, do not weaken the property or the model to make it pass. Report the failure.
 
-If you hand a check, or the update to its model or proof, to a subagent, set `model` and `effort` on the `Agent` call from the `architect, blast-radius, multi-phase plan, figure-it-out framing, formal verification` line in `~/.claude/rules/pstack-models.md` (default `opus high`).
+If you hand a check, or the update to its model or proof, to a subagent, set `model` and `effort` on the `Agent` call from the `architect, blast-radius, multi-phase plan, figure-it-out framing, formal verification` line in `.claude/rules/pstack-models.md` (default `opus high`).
 
 ## Pass
 

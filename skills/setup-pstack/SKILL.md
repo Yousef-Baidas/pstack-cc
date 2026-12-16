@@ -1,11 +1,11 @@
 ---
 name: setup-pstack
-description: Configure which models pstack-cc uses per role and at what reasoning budget. Detects your available models and writes a rule, loaded into every session, that overrides the skill defaults. Use for /pstack-cc:setup-pstack, "configure pstack models", "pstack budget", or changing pstack's model choices.
+description: Configure which models pstack-cc uses per role and at what reasoning budget. Detects your available models and writes a rule for the current project, loaded into its sessions, that overrides the skill defaults. Use for /pstack-cc:setup-pstack, "configure pstack models", "pstack budget", or changing pstack's model choices.
 ---
 
 # Setup pstack
 
-Write `~/.claude/rules/pstack-models.md`, a rule Claude Code loads into every session, that sets the model and effort per role.
+Write `.claude/rules/pstack-models.md` at the project root, a rule Claude Code loads into every session in this project, that sets the model and effort per role. The project root is the top of the git repository (`git rev-parse --show-toplevel`), or the working directory outside a repository. Each project gets its own choices, so a project that needs low effort and one that needs high never change each other.
 
 ## Steps
 
@@ -15,7 +15,9 @@ Enumerate the `model` values the `Agent` tool takes in this session, and its `ef
 
 ### 2. Load current state
 
-The default role-to-model mapping is [`rules/pstack-models.md`](../../rules/pstack-models.md) in this plugin, the rule at the default budget. If `~/.claude/rules/pstack-models.md` already exists, read it and treat its `# budget` line and its role values as the current choices. Otherwise start from those defaults. A line whose role is not in the default mapping is from a retired role. Drop it.
+The default role-to-model mapping is [`rules/pstack-models.md`](../../rules/pstack-models.md) in this plugin, the rule at the default budget. If the project's `.claude/rules/pstack-models.md` already exists, read it and treat its `# budget` line and its role values as the current choices. Otherwise start from those defaults.
+
+Older versions wrote the rule to `~/.claude/rules/pstack-models.md`. Claude Code loads that file into every project, and when it and a project's rule disagree neither one wins, so it must go. If it exists, show the user its budget and roles, offer them as the starting choices for this project, and at step 5 ask before deleting it. If the user keeps it, tell them it still loads into every project and can contradict this one. A line whose role is not in the default mapping is from a retired role. Drop it.
 
 A rule without the line `# pstack-cc defaults: 1` was written by upstream pstack, so its values are not choices made here. Show the user its values, replace them and its budget with these defaults, and tell the user which ones you replaced.
 
@@ -37,11 +39,11 @@ Every real value written must be in the detected set and at `high` or below. `in
 
 ### 5. Write the rule
 
-Write `~/.claude/rules/pstack-models.md` as plain Markdown with no frontmatter, in the shape of [`rules/pstack-models.md`](../../rules/pstack-models.md): its comment lines, starting with `# Higher effort is not better by default. Use high only for review, security and design.`, the `# pstack-cc defaults: 1` line, a `# budget` line with the chosen label and the effort that label names, such as `# budget: large (high)`, and one line per role, using the same labels poteto-mode uses. At the default budget with no changed roles, the result is that file exactly. Overwrite the whole file so re-runs stay idempotent. Never put the role lines in `CLAUDE.md` or `AGENTS.md`.
+Write the project's `.claude/rules/pstack-models.md` as plain Markdown with no frontmatter, in the shape of [`rules/pstack-models.md`](../../rules/pstack-models.md): its comment lines, starting with `# Higher effort is not better by default. Use high only for review, security and design.`, the `# pstack-cc defaults: 1` line, a `# budget` line with the chosen label and the effort that label names, such as `# budget: large (high)`, and one line per role, using the same labels poteto-mode uses. At the default budget with no changed roles, the result is that file exactly. Overwrite the whole file so re-runs stay idempotent. Never put the role lines in `CLAUDE.md` or `AGENTS.md`, and never write `~/.claude/rules/pstack-models.md`. If the user agreed at step 2, delete `~/.claude/rules/pstack-models.md` now.
 
 ### 6. Confirm
 
-Tell the user the rule was written and that it applies to new sessions. Re-running this skill updates it.
+Tell the user the rule was written, its path, and that it applies to new sessions in this project only. Re-running this skill in a project updates that project's rule. Suggest committing it: a session started in a worktree reads only what that branch holds, so an uncommitted rule is missing there and those sessions fall back to the defaults.
 
 ### 7. Offer a verification skill (optional)
 

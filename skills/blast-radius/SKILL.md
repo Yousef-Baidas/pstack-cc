@@ -37,7 +37,7 @@ Step 4 is usually one small script that imports the same library the app ships a
 5. Prove the one fact. Write a script or test that runs the real code, run it, and paste what happened.
 6. For a big or wide change, run it as an [`arena`](../arena/SKILL.md). Ask more than one model the same question and merge the answers. Different models catch different real bugs.
 
-If you hand the analysis to a subagent, set `model` and `effort` on the `Agent` call from the `architect, blast-radius, multi-phase plan, figure-it-out framing, formal verification` line in `~/.claude/rules/pstack-models.md` (default `opus high`).
+If you hand the analysis to a subagent, set `model` and `effort` on the `Agent` call from the `architect, blast-radius, multi-phase plan, figure-it-out framing, formal verification` line in `.claude/rules/pstack-models.md` (default `opus high`).
 
 ## What to hand back
 

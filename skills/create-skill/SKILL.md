@@ -85,7 +85,7 @@ sed '/^ *```/,/^ *```/d; s/`[^`]*`//g' "$skill/SKILL.md" |
 **Test and iterate** only when the output can be checked, such as a file, a command's result or a fixed format. Skip it for style and taste.
 
 1. Write two or three prompts a user would really send, each with the result you expect.
-2. Give each prompt to a fresh subagent in a scratch folder, with the path of the `SKILL.md` to follow. Use the `model` and `effort` of the `swarm workers` line in `~/.claude/rules/pstack-models.md` (default `sonnet medium`; for `inherit`, omit both). Run one prompt without the skill too. If that result is as good, the skill is not earning its place.
+2. Give each prompt to a fresh subagent in a scratch folder, with the path of the `SKILL.md` to follow. Use the `model` and `effort` of the `swarm workers` line in `.claude/rules/pstack-models.md` (default `sonnet medium`; for `inherit`, omit both). Run one prompt without the skill too. If that result is as good, the skill is not earning its place.
 3. Compare what came back with what you expected. Fix the skill, not the prompt, and run the failed ones again.
 
 Validate again after the last edit. A new or edited skill outside a plugin shows up in the running session. If it does not, the user types `/reload-skills`. For a plugin, the user types `/reload-plugins`.

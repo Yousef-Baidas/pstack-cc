@@ -31,12 +31,12 @@ Follow the [Eval playbook](../poteto-mode/playbooks/eval.md) of the [**poteto-mo
 
 1. Pick 1 or 2 representative real tasks from the repository, each with an objective rubric and automated stress or probe tests.
 2. Pre-register the prune rule before running any arm. For example, drop the larger text set unless its median beats the smaller set by at least 2 points with no probe regressions.
-3. Run 3 fresh isolated replicates per condition on clean commits that differ only in the text under test, all on the `eval runs` line in `~/.claude/rules/pstack-models.md` (default `opus medium`):
+3. Run 3 fresh isolated replicates per condition on clean commits that differ only in the text under test, all on the `eval runs` line in `.claude/rules/pstack-models.md` (default `opus medium`):
    - Condition A has the full current instructions and skills.
    - Condition B has domain-only instructions.
    - Condition C has minimal root instructions only, with zero skills and zero extra docs.
 4. Audit every run's raw transcript for actual file opens and leaks. Distinguish files the agent actually opened from files merely sitting in the system prompt, and flag any cross-condition read of git history, sibling branches, or other runs.
-5. Grade blinded diffs and built artifacts only. Strip branch names, commit SHAs, and agent notes before grading. Score with automated probe tests plus a separate judge, the first entry on the `arena cross-judge pool` line in `~/.claude/rules/pstack-models.md` (default `sonnet high`, `opus high`) whose model did not run the conditions, counterbalancing order for pairwise comparisons.
+5. Grade blinded diffs and built artifacts only. Strip branch names, commit SHAs, and agent notes before grading. Score with automated probe tests plus a separate judge, the first entry on the `arena cross-judge pool` line in `.claude/rules/pstack-models.md` (default `sonnet high`, `opus high`) whose model did not run the conditions, counterbalancing order for pairwise comparisons.
 
 ## 4. Report, prune by the rule, and encode failures
 

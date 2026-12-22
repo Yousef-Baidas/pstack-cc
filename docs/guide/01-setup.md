@@ -26,7 +26,7 @@ Run:
 /pstack-cc:setup-pstack
 ```
 
-[`/pstack-cc:setup-pstack`](../../skills/setup-pstack/SKILL.md) detects the models you have access to, asks for a reasoning budget, shows you each role (code delegates, judgment, the review panels), and asks what you want. Answer the questions. It writes `~/.claude/rules/pstack-models.md`, a small rule that Claude Code loads into every new session and every pstack skill reads.
+[`/pstack-cc:setup-pstack`](../../skills/setup-pstack/SKILL.md) detects the models you have access to, asks for a reasoning budget, shows you each role (code delegates, judgment, the review panels), and asks what you want. Answer the questions. It writes `.claude/rules/pstack-models.md` in the project you run it in, a small rule that Claude Code loads into that project's sessions and every pstack skill reads. Run it once per project. Each project keeps its own choices, so commit the file.
 
 The defaults are the `medium` budget. Code, prose, and judgment run on Opus at `medium` effort. `architect`, `blast-radius`, multi-phase plans, `figure-it-out` framing, and formal verification run on Opus at `high`, read-only readers on Sonnet at `low`, and swarm workers on Sonnet at `medium`. The review panels run one Opus and one Sonnet subagent, both at `high`. No role runs above `high`. Fable runs only when you name it for a task or after two Opus runs of the same brief fail their check. `large` raises the roles below `high` by one step and spends more tokens, so Opus at `medium` becomes Opus at `high` and a role already at `high` stays there. `small` lowers each role one step, down to `low`, and spends fewer.
 

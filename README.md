@@ -286,7 +286,7 @@ claude code has its own plan mode (`/plan`), which you can use with pstack-cc. b
 
 type [`/pstack-cc:automate-me`](./skills/automate-me/SKILL.md). it mines your recent transcripts, drafts a `<your-name>-mode` skill from how you've actually worked, and routes through pstack underneath. you keep pstack as the base and end up with your own routing skill alongside `poteto-mode`.
 
-models are configurable too. type [`/pstack-cc:setup-pstack`](./skills/setup-pstack/SKILL.md). it detects the models you have access to and writes `~/.claude/rules/pstack-models.md`, a small rule claude code loads into every new session, mapping each role (code, judgment, the review panels) to a model. every skill reads it and falls back to sensible defaults when the rule is absent, so you override only what you want.
+models are configurable too. type [`/pstack-cc:setup-pstack`](./skills/setup-pstack/SKILL.md). it detects the models you have access to and writes `.claude/rules/pstack-models.md` in the project you run it in, a small rule claude code loads into that project's sessions, mapping each role (code, judgment, the review panels) to a model. every skill reads it and falls back to sensible defaults when the rule is absent, so you override only what you want. each project keeps its own rule, so one can run at low effort and another at high. commit it, so sessions in worktrees get it too.
 
 when a default changes, a rule written before the change still pins the old default until you run `/pstack-cc:setup-pstack` again. that run replaces the old defaults it recognizes and keeps any other role whose model differs from the default. to drop a pin it does not recognize, delete that role's line or the file first.
 

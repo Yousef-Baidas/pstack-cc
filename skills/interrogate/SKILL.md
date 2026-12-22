@@ -14,13 +14,15 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 ## Fan out
 
-Run Phase A steps 3 and 4 and Phase B of the [**arena**](../arena/SKILL.md) skill, with four changes. Read the `interrogate reviewers` line in place of `arena runners`, by default `opus high` and `sonnet high`. The commit each brief names holds the whole scope: the head of the branch or PR under review (fetch it first if it is not local), or the step 4 snapshot when the scope has uncommitted changes. Spawn each adversary as `general-purpose`. In place of the arena task and rationale, give each adversary the scope (for a diff, the merge base and that commit), the intent, and this brief:
+Run Phase A steps 3 and 4 and Phase B of the [**arena**](../arena/SKILL.md) skill, with four changes. Read the `interrogate reviewers` line in place of `arena runners`, by default `opus high` and `sonnet high`. The commit each brief names holds the whole scope: the head of the branch or PR under review (fetch it first if it is not local), or the step 4 snapshot when the scope has uncommitted changes. Spawn each adversary as `general-purpose`. In place of the arena task and rationale, give each adversary the scope (for a diff, the merge base and that commit), the intent, a time budget (20 minutes unless the user names another), and this brief:
 
-> Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
+> Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Run each check once, and stop at the time budget with what you have proven. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
 
 ## Verify
 
 Verify each finding per arena Phase F by rerunning its command in the adversary's worktree, or at the same commit if that worktree is gone. Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
+
+When a second round finds a bug in the same mechanism as the round before, recommend redesigning that mechanism instead of patching it again.
 
 Skip arena Phases C, D, and E. Adversaries find different failures, so the verdict keeps every verified finding, not one adversary's list.
 
